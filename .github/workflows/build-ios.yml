@@ -4,10 +4,24 @@ on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: '选择 macOS 编译机型号'
+        required: false
+        default: 'macos-15-intel'
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-26
+          - macos-15
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
