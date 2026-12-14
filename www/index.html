@@ -1,0 +1,2767 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4efe6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-512.png">
+<title>弈境 · 禅意围棋（离线单机版）</title>
+<style>
+  :root {
+    --bg: #f4efe6;
+    --bg-elev: #fbf8f3;
+    --bg-subtle: #eae2d3;
+    --ink: #24201b;
+    --ink-muted: #6c6458;
+    --accent: #466857;
+    --accent-hover: #385446;
+    --accent-soft: rgba(70, 104, 87, 0.12);
+    --vermilion: #b5493a;
+    --vermilion-soft: rgba(181, 73, 58, 0.12);
+    --amber: #b87d28;
+    --amber-soft: rgba(184, 125, 40, 0.13);
+    --border: rgba(36, 32, 27, 0.11);
+    --shadow: 0 10px 30px rgba(36, 32, 27, 0.10);
+    --radius: 14px;
+    --radius-sm: 9px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", sans-serif;
+    --font-serif: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  }
+
+  [data-theme-mode="dark"] {
+    --bg: #181715;
+    --bg-elev: #22201d;
+    --bg-subtle: #2c2924;
+    --ink: #ece6dc;
+    --ink-muted: #a1988a;
+    --accent: #6c9a83;
+    --accent-hover: #7eb097;
+    --accent-soft: rgba(108, 154, 131, 0.16);
+    --vermilion: #d66757;
+    --vermilion-soft: rgba(214, 103, 87, 0.16);
+    --amber: #dda34b;
+    --amber-soft: rgba(221, 163, 75, 0.16);
+    --border: rgba(236, 230, 220, 0.12);
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+
+  button, select, input { font-family: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: none; }
+
+  /* Header */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: calc(10px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 10px calc(16px + env(safe-area-inset-left, 0px));
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 9px; flex-shrink: 0;
+  }
+  .brand-seal {
+    width: 30px; height: 30px; border-radius: 7px;
+    background: var(--vermilion); color: #fbf8f3;
+    font-family: var(--font-serif); font-weight: 700; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(181,73,58,0.3);
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand-title { font-family: var(--font-serif); font-size: 16px; font-weight: 700; letter-spacing: 1px; }
+  .brand-sub { font-size: 11px; color: var(--ink-muted); }
+
+  .nav-tabs {
+    display: flex; background: var(--bg-subtle); padding: 3px; border-radius: 10px; gap: 2px;
+  }
+  .nav-tab {
+    padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    color: var(--ink-muted); transition: all 0.2s; white-space: nowrap;
+  }
+  .nav-tab.active {
+    background: var(--bg-elev); color: var(--ink);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+
+  .top-actions { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg-elev); border: 1px solid var(--border);
+    color: var(--ink); font-size: 15px; transition: all 0.15s;
+  }
+  .icon-btn:hover { background: var(--bg-subtle); }
+  .icon-btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+  /* Main Container */
+  .main-wrap {
+    max-width: 1180px; margin: 0 auto; padding: 14px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+  .view-section { display: none; }
+  .view-section.active { display: block; }
+
+  /* Play Layout */
+  .play-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 920px) {
+    .play-grid { grid-template-columns: 1fr; gap: 14px; }
+    .brand-sub { display: none; }
+  }
+  @media (max-width: 480px) {
+    .topbar { padding: calc(8px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px)); }
+    .nav-tab { padding: 6px 10px; font-size: 12px; }
+    .brand-title { font-size: 14px; }
+    .main-wrap { padding: 10px 10px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  }
+
+  /* Board Column */
+  .board-col { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+
+  .players-bar {
+    width: 100%; max-width: min(540px, 66vh);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--bg-elev); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 8px 12px;
+  }
+  .player-pill {
+    display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 9px;
+    transition: all 0.2s; border: 1.5px solid transparent;
+  }
+  .player-pill.turn { background: var(--accent-soft); border-color: var(--accent); }
+  .stone-badge {
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.28);
+  }
+  .stone-badge.black { background: radial-gradient(circle at 35% 30%, #4b524d, #141614 68%, #0a0c0a); }
+  .stone-badge.white { background: radial-gradient(circle at 35% 30%, #ffffff, #f2ede2 70%, #d9d0be); border: 1px solid rgba(0,0,0,0.12); }
+  .player-info { display: flex; flex-direction: column; line-height: 1.2; }
+  .player-name { font-size: 13px; font-weight: 700; }
+  .player-meta { font-size: 11px; color: var(--ink-muted); }
+
+  .mid-status { text-align: center; }
+  .move-counter { font-size: 12px; font-weight: 700; color: var(--ink); }
+  .game-tag { font-size: 11px; color: var(--ink-muted); }
+
+  /* Winrate Bar */
+  .winrate-wrap {
+    width: 100%; max-width: min(540px, 66vh);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .winrate-labels {
+    display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-muted);
+    padding: 0 2px;
+  }
+  .winrate-track {
+    height: 7px; border-radius: 99px; background: #e8e1d5;
+    overflow: hidden; border: 1px solid var(--border); display: flex;
+  }
+  .winrate-black {
+    background: linear-gradient(90deg, #24221e, #414842);
+    height: 100%; transition: width 0.35s ease;
+  }
+
+  /* Board Frame */
+  .board-stage {
+    position: relative;
+    width: 100%; max-width: min(540px, 66vh);
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(28, 22, 14, 0.24), 0 3px 8px rgba(28, 22, 14, 0.16);
+    overflow: hidden;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .board-stage canvas {
+    width: 100%; height: 100%; display: block; cursor: pointer;
+  }
+
+  /* Confirm Move Floating Bar (Mobile Anti-Misclick) */
+  .confirm-bar {
+    display: none;
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: color-mix(in srgb, var(--bg-elev) 96%, transparent);
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    border-radius: 99px; padding: 5px 6px 5px 14px;
+    align-items: center; gap: 8px; z-index: 10;
+    backdrop-filter: blur(8px);
+  }
+  .confirm-bar.show { display: flex; }
+  .confirm-coord { font-size: 12px; font-weight: 700; color: var(--ink); }
+  .btn-confirm-yes {
+    background: var(--accent); color: #fff; font-size: 12px; font-weight: 700;
+    padding: 6px 14px; border-radius: 99px;
+  }
+  .btn-confirm-no {
+    background: var(--bg-subtle); color: var(--ink-muted); font-size: 12px; font-weight: 600;
+    padding: 6px 10px; border-radius: 99px;
+  }
+
+  /* Bottom Action Bar */
+  .action-bar {
+    width: 100%; max-width: min(540px, 66vh);
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px;
+  }
+  .act-btn {
+    background: var(--bg-elev); border: 1px solid var(--border);
+    border-radius: 11px; padding: 9px 4px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 12px; font-weight: 600; color: var(--ink);
+    transition: all 0.15s;
+  }
+  .act-btn:hover { background: var(--bg-subtle); transform: translateY(-1px); }
+  .act-btn:active { transform: translateY(0); }
+  .act-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .act-btn .act-ic { font-size: 16px; line-height: 1; }
+  .act-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .act-btn.primary:hover { background: var(--accent-hover); }
+
+  /* Side Panel (Teaching & Controls) */
+  .side-col { display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: var(--bg-elev); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .card-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .pill-select {
+    background: var(--bg-subtle); border: 1px solid var(--border);
+    border-radius: 8px; padding: 4px 8px; font-size: 12px; font-weight: 600;
+  }
+
+  /* Teaching Box */
+  .teach-tag-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 7px; }
+  .tag-chip {
+    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .tag-chip.warn { background: var(--vermilion-soft); color: var(--vermilion); }
+  .tag-chip.amber { background: var(--amber-soft); color: var(--amber); }
+  .teach-body {
+    font-size: 13px; line-height: 1.65; color: var(--ink);
+  }
+  .blunder-box {
+    display: none; margin-top: 10px; padding: 10px;
+    border-radius: var(--radius-sm);
+    background: var(--vermilion-soft); border: 1px solid color-mix(in srgb, var(--vermilion) 30%, transparent);
+  }
+  .blunder-box.show { display: block; }
+  .blunder-title { font-size: 12px; font-weight: 700; color: var(--vermilion); margin-bottom: 4px; }
+  .blunder-text { font-size: 12px; line-height: 1.5; color: var(--ink); margin-bottom: 8px; }
+  .blunder-actions { display: flex; gap: 6px; }
+  .btn-sm {
+    padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    background: var(--bg-elev); border: 1px solid var(--border);
+  }
+  .btn-sm.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-sm.danger { background: var(--vermilion); color: #fff; border-color: var(--vermilion); }
+
+  /* Timeline & Branching */
+  .timeline-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .timeline-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .branch-list { display: flex; gap: 6px; flex-wrap: wrap; }
+  .branch-chip {
+    font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 99px;
+    background: var(--bg-subtle); color: var(--ink-muted); border: 1px solid transparent;
+  }
+  .branch-chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+  /* Secondary Controls */
+  .mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .mini-btn {
+    padding: 8px 10px; border-radius: 9px; font-size: 12px; font-weight: 600;
+    background: var(--bg-subtle); color: var(--ink); text-align: center;
+    transition: all 0.15s;
+  }
+  .mini-btn:hover { filter: brightness(0.95); }
+
+  /* Tsumego View */
+  .tsumego-layout {
+    display: grid; grid-template-columns: 270px minmax(0, 1fr) 310px; gap: 18px; align-items: start;
+  }
+  @media (max-width: 1024px) {
+    .tsumego-layout { grid-template-columns: 1fr; }
+  }
+  .filter-pills { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+  .filter-pill {
+    padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 600;
+    background: var(--bg-subtle); color: var(--ink-muted);
+  }
+  .filter-pill.active { background: var(--accent); color: #fff; }
+  .puzzle-list { display: flex; flex-direction: column; gap: 6px; max-height: 480px; overflow-y: auto; }
+  .puzzle-item {
+    padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg); display: flex; align-items: center; justify-content: space-between;
+    text-align: left; transition: all 0.15s;
+  }
+  .puzzle-item:hover { background: var(--bg-subtle); }
+  .puzzle-item.active { border-color: var(--accent); background: var(--accent-soft); }
+  .puzzle-item-title { font-size: 13px; font-weight: 700; }
+  .puzzle-item-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+  .status-dot { font-size: 13px; flex-shrink: 0; }
+
+  .feedback-banner {
+    padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.55;
+    background: var(--bg-subtle); color: var(--ink); margin-bottom: 10px;
+  }
+  .feedback-banner.ok { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .feedback-banner.err { background: var(--vermilion-soft); color: var(--vermilion); }
+
+  /* Learning Guide View */
+  .guide-header {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; margin-bottom: 16px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+  .progress-bar-outer {
+    width: 220px; height: 8px; background: var(--bg-subtle); border-radius: 99px; overflow: hidden;
+  }
+  .progress-bar-inner { height: 100%; background: var(--accent); transition: width 0.3s; }
+  .guide-layout {
+    display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 18px; align-items: start;
+  }
+  @media (max-width: 860px) {
+    .guide-layout { grid-template-columns: 1fr; }
+  }
+  .stage-group { margin-bottom: 12px; }
+  .stage-label {
+    font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 6px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .lesson-btn {
+    width: 100%; text-align: left; padding: 9px 11px; border-radius: 9px;
+    margin-bottom: 5px; border: 1px solid var(--border); background: var(--bg);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 13px; font-weight: 600;
+  }
+  .lesson-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .lesson-board-wrap {
+    width: 100%; max-width: 380px; aspect-ratio: 1 / 1; margin: 12px auto;
+    border-radius: 8px; overflow: hidden; box-shadow: 0 8px 22px rgba(28,22,14,0.18);
+  }
+  .lesson-board-wrap canvas { width: 100%; height: 100%; display: block; cursor: pointer; }
+  .lesson-prose { font-size: 14px; line-height: 1.75; color: var(--ink); }
+  .lesson-tip {
+    margin-top: 10px; padding: 10px 12px; border-radius: 9px;
+    background: var(--amber-soft); font-size: 13px; line-height: 1.55;
+  }
+
+  /* Modal & Toast */
+  .modal-mask {
+    display: none; position: fixed; inset: 0; z-index: 60;
+    background: rgba(15, 13, 10, 0.52); backdrop-filter: blur(4px);
+    align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-mask.show { display: flex; }
+  .modal-box {
+    width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto;
+    background: var(--bg-elev); border: 1px solid var(--border);
+    border-radius: 16px; padding: 18px; box-shadow: var(--shadow);
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+  }
+  .modal-title { font-family: var(--font-serif); font-size: 18px; font-weight: 700; }
+  .form-row { margin-bottom: 13px; }
+  .form-label { display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px; }
+  .seg-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg-btn {
+    flex: 1; min-width: 68px; padding: 8px 10px; border-radius: 9px;
+    background: var(--bg-subtle); font-size: 12px; font-weight: 600;
+    border: 1.5px solid transparent; text-align: center;
+  }
+  .seg-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+  }
+  .toggle-row:last-child { border-bottom: none; }
+  .switch {
+    width: 42px; height: 24px; border-radius: 99px; background: var(--bg-subtle);
+    position: relative; transition: background 0.2s; flex-shrink: 0;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    transition: transform 0.2s;
+  }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { transform: translateX(18px); }
+
+  .toast {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-10px);
+    background: #24201b; color: #fbf8f3; padding: 8px 16px; border-radius: 99px;
+    font-size: 13px; font-weight: 600; z-index: 80; opacity: 0; pointer-events: none;
+    transition: all 0.25s; box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .sgf-area {
+    width: 100%; height: 90px; padding: 8px; border-radius: 8px;
+    background: var(--bg); border: 1px solid var(--border);
+    font-family: monospace; font-size: 11px; resize: none;
+  }
+  .review-chart-wrap {
+    width: 100%; height: 120px; background: var(--bg); border-radius: 10px;
+    border: 1px solid var(--border); padding: 8px; margin: 10px 0;
+  }
+  .stats-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0;
+  }
+  .stat-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px; text-align: center;
+  }
+  .stat-val { font-size: 16px; font-weight: 800; color: var(--accent); }
+  .stat-lbl { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-seal">弈</div>
+    <div class="brand-text">
+      <span class="brand-title">弈境围棋</span>
+      <span class="brand-sub">离线单机 · 拟真对弈与教学</span>
+    </div>
+  </div>
+  <nav class="nav-tabs" aria-label="主导航">
+    <button class="nav-tab active" data-view="play">AI 对弈</button>
+    <button class="nav-tab" data-view="tsumego">死活练习</button>
+    <button class="nav-tab" data-view="guide">学习指南</button>
+  </nav>
+  <div class="top-actions">
+    <button class="icon-btn" id="btnSound" title="落子音效开关" aria-label="落子音效">🔊</button>
+    <button class="icon-btn" id="btnAmbient" title="禅意环境音（微风）" aria-label="环境音">🍃</button>
+    <button class="icon-btn" id="btnSettings" title="棋盘与偏好设置" aria-label="设置">⚙️</button>
+  </div>
+</header>
+
+<main class="main-wrap">
+
+  <!-- ==================== VIEW 1: AI PLAY ==================== -->
+  <section class="view-section active" id="view-play">
+    <div class="play-grid">
+      <div class="board-col">
+        <div class="players-bar">
+          <div class="player-pill turn" id="pillBlack">
+            <div class="stone-badge black"></div>
+            <div class="player-info">
+              <span class="player-name" id="nameBlack">黑方（你）</span>
+              <span class="player-meta">提子 <strong id="capBlack">0</strong></span>
+            </div>
+          </div>
+          <div class="mid-status">
+            <div class="move-counter" id="moveCounter">第 0 手</div>
+            <div class="game-tag" id="gameTag">9路 · 初级AI</div>
+          </div>
+          <div class="player-pill" id="pillWhite">
+            <div class="player-info" style="text-align:right">
+              <span class="player-name" id="nameWhite">白方（AI）</span>
+              <span class="player-meta">提子 <strong id="capWhite">0</strong></span>
+            </div>
+            <div class="stone-badge white"></div>
+          </div>
+        </div>
+
+        <div class="winrate-wrap" id="winrateWrap">
+          <div class="winrate-labels">
+            <span id="wrBlackLbl">黑棋胜率 50%</span>
+            <span id="scoreDiffLbl">均势</span>
+            <span id="wrWhiteLbl">白棋 50%</span>
+          </div>
+          <div class="winrate-track">
+            <div class="winrate-black" id="wrBar" style="width:50%"></div>
+          </div>
+        </div>
+
+        <div class="board-stage" id="mainBoardStage">
+          <canvas id="mainCanvas"></canvas>
+          <div class="confirm-bar" id="confirmBar">
+            <span class="confirm-coord" id="confirmCoord">落子 D4</span>
+            <button class="btn-confirm-no" id="btnConfirmNo">取消</button>
+            <button class="btn-confirm-yes" id="btnConfirmYes">确认落子</button>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button class="act-btn" id="btnUndo" title="无限次悔棋">
+            <span class="act-ic">↩️</span><span>悔棋</span>
+          </button>
+          <button class="act-btn" id="btnHint" title="AI 推荐选点">
+            <span class="act-ic">💡</span><span>选点提示</span>
+          </button>
+          <button class="act-btn" id="btnTerritory" title="实时形势判断">
+            <span class="act-ic">🗺️</span><span>形势判断</span>
+          </button>
+          <button class="act-btn" id="btnPass" title="虚手">
+            <span class="act-ic">✋</span><span>虚手</span>
+          </button>
+          <button class="act-btn primary" id="btnNewGame" title="新开一局">
+            <span class="act-ic">✨</span><span>新局</span>
+          </button>
+        </div>
+      </div>
+
+      <aside class="side-col">
+        <!-- Real-Time Move Teaching Card -->
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">📖 每步下棋教学</div>
+            <select class="pill-select" id="selTeachMode" aria-label="教学深度">
+              <option value="beginner">新手白话</option>
+              <option value="advanced">进阶术语</option>
+              <option value="silent">纯净无干扰</option>
+            </select>
+          </div>
+          <div id="teachContent">
+            <div class="teach-tag-row" id="teachTags">
+              <span class="tag-chip">开局指导</span>
+              <span class="tag-chip amber">金角银边草肚皮</span>
+            </div>
+            <div class="teach-body" id="teachText">
+              执黑先行！围棋开局讲究“金角银边草肚皮”，角落用最少的子就能围出稳固地盘。你可以先尝试落在星位（带黑点交叉点）或点击下方「选点提示」查看推荐落点。
+            </div>
+            <div class="blunder-box" id="blunderBox">
+              <div class="blunder-title">⚠️ 恶手 / 缓手提醒</div>
+              <div class="blunder-text" id="blunderText"></div>
+              <div class="blunder-actions">
+                <button class="btn-sm accent" id="btnShowBest">标出推荐正手</button>
+                <button class="btn-sm danger" id="btnQuickUndo">一键悔棋重下</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Timeline & Variation Branches -->
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">🌿 无限悔棋与分支推演</div>
+            <span style="font-size:11px;color:var(--ink-muted)" id="branchHint">拖动回退任意手</span>
+          </div>
+          <div class="timeline-row">
+            <button class="btn-sm" id="btnStepBack">◀</button>
+            <input type="range" id="moveSlider" min="0" max="0" value="0" aria-label="历史手数进度">
+            <button class="btn-sm" id="btnStepFwd">▶</button>
+          </div>
+          <div class="branch-list" id="branchList">
+            <button class="branch-chip active">主线对局</button>
+          </div>
+        </div>
+
+        <!-- Review & SGF Tools -->
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">📊 对局工具</div>
+            <span style="font-size:11px;color:var(--ink-muted)" id="totalGamesLbl">累计对局 0 局</span>
+          </div>
+          <div class="mini-grid">
+            <button class="mini-btn" id="btnScoreEnd">⚖️ 终局点目 / 复盘</button>
+            <button class="mini-btn" id="btnExportSGF">📄 导出 SGF 棋谱</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 2: TSUMEGO ==================== -->
+  <section class="view-section" id="view-tsumego">
+    <div class="tsumego-layout">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">🧩 死活专项题库</div>
+          <span style="font-size:12px;font-weight:700;color:var(--accent)" id="puzzleStats">0/10</span>
+        </div>
+        <div class="filter-pills" id="puzzleFilters">
+          <button class="filter-pill active" data-cat="all">全部</button>
+          <button class="filter-pill" data-cat="启蒙">启蒙</button>
+          <button class="filter-pill" data-cat="初级">初级</button>
+          <button class="filter-pill" data-cat="中级">中级</button>
+          <button class="filter-pill" data-cat="高级">高级</button>
+          <button class="filter-pill" data-cat="wrong">错题本</button>
+        </div>
+        <div class="puzzle-list" id="puzzleList"></div>
+      </div>
+
+      <div class="board-col">
+        <div class="players-bar" style="max-width:520px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="stone-badge black"></div>
+            <div>
+              <div class="player-name" id="pzTitle">加载中...</div>
+              <div class="player-meta" id="pzGoal">黑先</div>
+            </div>
+          </div>
+          <span class="tag-chip" id="pzTier">启蒙</span>
+        </div>
+        <div class="board-stage" style="max-width:520px" id="tsumegoBoardStage">
+          <canvas id="tsumegoCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">🎯 题目解析与反馈</div>
+        </div>
+        <div class="feedback-banner" id="pzFeedback">请直接在棋盘上落子作答，系统会自动模拟白棋的最强抵抗或反击。</div>
+        <div class="teach-body" id="pzDesc" style="margin-bottom:12px"></div>
+        <div class="mini-grid" style="margin-bottom:8px">
+          <button class="mini-btn" id="btnPzRetry">🔄 重新挑战</button>
+          <button class="mini-btn" id="btnPzHint">💡 分步提示</button>
+          <button class="mini-btn" id="btnPzAnswer">✨ 正解演示</button>
+          <button class="mini-btn" id="btnPzNext" style="background:var(--accent);color:#fff">下一题 ➔</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: LEARNING GUIDE ==================== -->
+  <section class="view-section" id="view-guide">
+    <div class="guide-header">
+      <div>
+        <div style="font-family:var(--font-serif);font-size:18px;font-weight:700">初学者到大师 · 系统学习指南</div>
+        <div style="font-size:12px;color:var(--ink-muted);margin-top:3px">交互式棋盘边学边练，从零基础 30K 进阶至高段全局观</div>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:5px;text-align:right" id="guideProgressLbl">学习进度 0 / 8 课</div>
+        <div class="progress-bar-outer"><div class="progress-bar-inner" id="guideProgressBar" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="guide-layout">
+      <div class="card" id="guideSidebar"></div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <span class="tag-chip" id="lessonStageTag">阶段一</span>
+            <h2 style="margin:6px 0 0;font-size:18px;font-family:var(--font-serif)" id="lessonTitle">课程标题</h2>
+          </div>
+          <button class="btn-sm accent" id="btnMarkLesson">标记已掌握</button>
+        </div>
+        <div class="lesson-prose" id="lessonProse"></div>
+        <div class="lesson-board-wrap">
+          <canvas id="lessonCanvas"></canvas>
+        </div>
+        <div style="display:flex;justify-content:center;gap:8px;margin-bottom:8px">
+          <button class="btn-sm" id="btnLessonReset">重置演示棋盘</button>
+          <button class="btn-sm accent" id="btnLessonDemo">播放示范着法</button>
+        </div>
+        <div class="lesson-tip" id="lessonTip"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ==================== MODAL: NEW GAME ==================== -->
+<div class="modal-mask" id="modalNewGame">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">新开一局</div>
+      <button class="icon-btn" data-close="modalNewGame">✕</button>
+    </div>
+    <div class="form-row">
+      <span class="form-label">对弈模式</span>
+      <div class="seg-group" id="segMode">
+        <button class="seg-btn active" data-val="ai">人机对弈（无限次）</button>
+        <button class="seg-btn" data-val="local">本地双人同屏</button>
+      </div>
+    </div>
+    <div class="form-row">
+      <span class="form-label">棋盘规格</span>
+      <div class="seg-group" id="segSize">
+        <button class="seg-btn active" data-val="9">9 路（快棋入门）</button>
+        <button class="seg-btn" data-val="13">13 路（进阶）</button>
+        <button class="seg-btn" data-val="19">19 路（标准）</button>
+      </div>
+    </div>
+    <div class="form-row" id="rowDiff">
+      <span class="form-label">AI 棋力难度</span>
+      <div class="seg-group" id="segDiff">
+        <button class="seg-btn" data-val="1">入门 20K</button>
+        <button class="seg-btn active" data-val="2">初级 12K</button>
+        <button class="seg-btn" data-val="3">中级 5K</button>
+        <button class="seg-btn" data-val="4">高级 1D</button>
+        <button class="seg-btn" data-val="5">大师 5D</button>
+      </div>
+    </div>
+    <div class="form-row" id="rowColor">
+      <span class="form-label">执子选择</span>
+      <div class="seg-group" id="segColor">
+        <button class="seg-btn active" data-val="1">执黑先行</button>
+        <button class="seg-btn" data-val="2">执白后行</button>
+      </div>
+    </div>
+    <button class="act-btn primary" style="width:100%;padding:12px;font-size:14px;margin-top:6px" id="btnStartNewGame">开始对局</button>
+  </div>
+</div>
+
+<!-- ==================== MODAL: SETTINGS ==================== -->
+<div class="modal-mask" id="modalSettings">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">拟真棋盘与偏好设置</div>
+      <button class="icon-btn" data-close="modalSettings">✕</button>
+    </div>
+    <div class="form-row">
+      <span class="form-label">棋盘材质主题</span>
+      <div class="seg-group" id="segBoardTheme">
+        <button class="seg-btn active" data-val="kaya">日本榧木</button>
+        <button class="seg-btn" data-val="bamboo">清雅竹木</button>
+        <button class="seg-btn" data-val="walnut">深胡桃木</button>
+        <button class="seg-btn" data-val="paper">护眼宣纸</button>
+      </div>
+    </div>
+    <div class="toggle-row">
+      <span>夜间护眼暗色模式</span>
+      <button class="switch" id="swDark"></button>
+    </div>
+    <div class="toggle-row">
+      <span>手机防误触（二次确认落子）</span>
+      <button class="switch" id="swConfirm"></button>
+    </div>
+    <div class="toggle-row">
+      <span>自然落子微偏移（模拟手工落子）</span>
+      <button class="switch on" id="swJitter"></button>
+    </div>
+    <div class="toggle-row">
+      <span>显示棋盘坐标（A-T / 1-19）</span>
+      <button class="switch on" id="swCoords"></button>
+    </div>
+    <div class="toggle-row">
+      <span>显示全部手数编号</span>
+      <button class="switch" id="swMoveNums"></button>
+    </div>
+    <div class="toggle-row">
+      <span>显示实时胜率条</span>
+      <button class="switch on" id="swWinrate"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: REVIEW / SCORE ==================== -->
+<div class="modal-mask" id="modalReview">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">终局点目与智能复盘</div>
+      <button class="icon-btn" data-close="modalReview">✕</button>
+    </div>
+    <div id="reviewVerdict" style="font-size:15px;font-weight:700;text-align:center;margin-bottom:8px"></div>
+    <div class="stats-row">
+      <div class="stat-box"><div class="stat-val" id="rvBlackScore">0</div><div class="stat-lbl">黑方总目/子</div></div>
+      <div class="stat-box"><div class="stat-val" id="rvWhiteScore">0</div><div class="stat-lbl">白方总目(含贴目)</div></div>
+      <div class="stat-box"><div class="stat-val" id="rvMoves">0</div><div class="stat-lbl">总手数</div></div>
+    </div>
+    <div style="font-size:12px;font-weight:700;color:var(--ink-muted)">胜率波动曲线（黑方视角）</div>
+    <div class="review-chart-wrap" id="reviewChartWrap"></div>
+    <div style="font-size:12px;font-weight:700;color:var(--ink-muted);margin-bottom:6px">关键转折与复盘建议</div>
+    <div id="reviewTips" style="font-size:13px;line-height:1.6;color:var(--ink);margin-bottom:12px"></div>
+    <div style="display:flex;gap:8px">
+      <button class="mini-btn" style="flex:1" data-close="modalReview">继续对弈 / 悔棋</button>
+      <button class="mini-btn" style="flex:1;background:var(--accent);color:#fff" id="btnReviewNew">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: SGF EXPORT ==================== -->
+<div class="modal-mask" id="modalSGF">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">SGF 棋谱导出</div>
+      <button class="icon-btn" data-close="modalSGF">✕</button>
+    </div>
+    <textarea class="sgf-area" id="sgfText" readonly></textarea>
+    <button class="act-btn primary" style="width:100%;padding:10px;margin-top:10px" id="btnCopySGF">复制 SGF 棋谱</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==================== CONSTANTS & STORAGE ==================== */
+  const EMPTY = 0, BLACK = 1, WHITE = 2;
+  const COLS = 'ABCDEFGHJKLMNOPQRST'; // Standard Go omits I
+  const STORAGE_KEY = 'zengo_offline_v1';
+
+  const THEMES = {
+    kaya:   { bg1: '#e3bb76', bg2: '#cfa054', grain: 'rgba(120,74,20,0.09)', line: 'rgba(38,26,12,0.78)', border: '#9c7132', coord: 'rgba(62,42,18,0.72)' },
+    bamboo: { bg1: '#e6d7a7', bg2: '#d5c186', grain: 'rgba(110,92,40,0.08)', line: 'rgba(42,36,22,0.75)', border: '#a89459', coord: 'rgba(68,58,34,0.72)' },
+    walnut: { bg1: '#6e5038', bg2: '#553c28', grain: 'rgba(20,10,4,0.18)',  line: 'rgba(235,212,175,0.68)', border: '#3c291b', coord: 'rgba(235,212,175,0.75)' },
+    paper:  { bg1: '#efeae0', bg2: '#e4ddd0', grain: 'rgba(100,90,75,0.04)', line: 'rgba(45,42,38,0.72)', border: '#c4bba8', coord: 'rgba(85,78,68,0.75)' }
+  };
+
+  function safeLoad() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch { return {}; }
+  }
+  function safeSave(data) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+  }
+
+  const saved = safeLoad();
+  const prefs = Object.assign({
+    theme: 'kaya',
+    dark: false,
+    confirmMove: window.innerWidth <= 640,
+    jitter: true,
+    coords: true,
+    moveNums: false,
+    winrate: true,
+    sound: true,
+    ambient: false,
+    teachMode: 'beginner'
+  }, saved.prefs || {});
+
+  const userProgress = Object.assign({
+    totalGames: 0,
+    solvedPuzzles: [],
+    wrongPuzzles: [],
+    doneLessons: []
+  }, saved.progress || {});
+
+  function persistAll() {
+    safeSave({ prefs, progress: userProgress });
+  }
+
+  /* ==================== WEB AUDIO SYNTHESIZER (REALISTIC WOOD & STONE) ==================== */
+  let audioCtx = null;
+  let ambientNode = null;
+  let ambientGain = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playStoneSound(r = 4, c = 4, size = 9, isCapture = false) {
+    if (!prefs.sound) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+
+    // Slight pitch nuance based on distance from center (center resonates deeper!)
+    const mid = (size - 1) / 2;
+    const dist = Math.hypot(r - mid, c - mid) / Math.max(1, mid);
+    const baseFreq = 660 + dist * 220 + (Math.random() - 0.5) * 45;
+
+    // 1. Crisp wooden impact transient (filtered noise burst)
+    const bufLen = Math.floor(audioCtx.sampleRate * 0.028);
+    const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.22));
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buf;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(baseFreq * 2.2, now);
+    bp.Q.setValueAtTime(2.6, now);
+    const nGain = audioCtx.createGain();
+    nGain.gain.setValueAtTime(0.45, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+    noise.connect(bp).connect(nGain).connect(audioCtx.destination);
+    noise.start(now);
+
+    // 2. Kaya wood body resonance
+    const osc = audioCtx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.42, now + 0.055);
+    const oGain = audioCtx.createGain();
+    oGain.gain.setValueAtTime(0.28, now);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.connect(oGain).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.065);
+
+    // 3. Subtle clatter if stones captured into bowl
+    if (isCapture) {
+      [0.07, 0.12].forEach((delay, idx) => {
+        const cOsc = audioCtx.createOscillator();
+        cOsc.type = 'sine';
+        cOsc.frequency.setValueAtTime(1450 + idx * 240, now + delay);
+        cOsc.frequency.exponentialRampToValueAtTime(900, now + delay + 0.03);
+        const cGain = audioCtx.createGain();
+        cGain.gain.setValueAtTime(0.10, now + delay);
+        cGain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.035);
+        cOsc.connect(cGain).connect(audioCtx.destination);
+        cOsc.start(now + delay);
+        cOsc.stop(now + delay + 0.04);
+      });
+    }
+
+    if (navigator.vibrate) {
+      try { navigator.vibrate(isCapture ? [14, 24, 10] : 10); } catch {}
+    }
+  }
+
+  function toggleAmbientSound(enable) {
+    prefs.ambient = enable;
+    document.getElementById('btnAmbient').classList.toggle('active', enable);
+    persistAll();
+    if (!enable) {
+      if (ambientGain && audioCtx) {
+        ambientGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.2);
+      }
+      setTimeout(() => {
+        if (!prefs.ambient && ambientNode) {
+          try { ambientNode.stop(); } catch {}
+          ambientNode = null;
+        }
+      }, 400);
+      return;
+    }
+    ensureAudio();
+    if (!audioCtx) return;
+    if (ambientNode) return;
+    // Soft bamboo-wind pink-ish noise
+    const sec = 3;
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * sec, audioCtx.sampleRate);
+    const out = buf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < out.length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      out[i] = (b0 + b1 + b2) * 0.16;
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 520;
+    ambientGain = audioCtx.createGain();
+    ambientGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+    ambientGain.gain.setTargetAtTime(0.09, audioCtx.currentTime, 0.6);
+    src.connect(lp).connect(ambientGain).connect(audioCtx.destination);
+    src.start();
+    ambientNode = src;
+  }
+
+  /* ==================== GO RULES ENGINE ==================== */
+  class GoEngine {
+    constructor(size = 9) {
+      this.size = size;
+      this.reset(size);
+    }
+    reset(size = this.size) {
+      this.size = size;
+      this.board = Array.from({ length: size }, () => new Uint8Array(size));
+      this.turn = BLACK;
+      this.captures = { [BLACK]: 0, [WHITE]: 0 };
+      this.ko = null; // {r, c} forbidden immediate recapture
+      this.lastMove = null;
+      this.passes = 0;
+      this.over = false;
+    }
+    clone() {
+      const g = new GoEngine(this.size);
+      g.board = this.board.map(row => new Uint8Array(row));
+      g.turn = this.turn;
+      g.captures = { [BLACK]: this.captures[BLACK], [WHITE]: this.captures[WHITE] };
+      g.ko = this.ko ? { ...this.ko } : null;
+      g.lastMove = this.lastMove ? { ...this.lastMove } : null;
+      g.passes = this.passes;
+      g.over = this.over;
+      return g;
+    }
+    inBounds(r, c) { return r >= 0 && r < this.size && c >= 0 && c < this.size; }
+    neighbors(r, c) {
+      const res = [];
+      if (r > 0) res.push([r - 1, c]);
+      if (r < this.size - 1) res.push([r + 1, c]);
+      if (c > 0) res.push([r, c - 1]);
+      if (c < this.size - 1) res.push([r, c + 1]);
+      return res;
+    }
+    getGroup(r, c, board = this.board) {
+      const color = board[r][c];
+      if (color === EMPTY) return { stones: [], liberties: new Set() };
+      const visited = new Set();
+      const stones = [];
+      const liberties = new Set();
+      const stack = [[r, c]];
+      visited.add(r * 32 + c);
+      while (stack.length) {
+        const [cr, cc] = stack.pop();
+        stones.push([cr, cc]);
+        for (const [nr, nc] of this.neighbors(cr, cc)) {
+          const v = board[nr][nc];
+          const key = nr * 32 + nc;
+          if (v === EMPTY) liberties.add(key);
+          else if (v === color && !visited.has(key)) {
+            visited.add(key);
+            stack.push([nr, nc]);
+          }
+        }
+      }
+      return { stones, liberties };
+    }
+    isLegal(r, c, color = this.turn) {
+      if (!this.inBounds(r, c) || this.board[r][c] !== EMPTY) return { ok: false, reason: '此处已有棋子' };
+      if (this.ko && this.ko.r === r && this.ko.c === c) return { ok: false, reason: '打劫禁着：不可立即回提，请先寻劫材' };
+      const opp = color === BLACK ? WHITE : BLACK;
+      const test = this.board.map(row => new Uint8Array(row));
+      test[r][c] = color;
+      let captured = 0;
+      for (const [nr, nc] of this.neighbors(r, c)) {
+        if (test[nr][nc] === opp) {
+          const grp = this.getGroup(nr, nc, test);
+          if (grp.liberties.size === 0) {
+            captured += grp.stones.length;
+            for (const [sr, sc] of grp.stones) test[sr][sc] = EMPTY;
+          }
+        }
+      }
+      const selfGrp = this.getGroup(r, c, test);
+      if (selfGrp.liberties.size === 0 && captured === 0) {
+        return { ok: false, reason: '禁着点（自杀手）：落子后无气且不能提子' };
+      }
+      return { ok: true, captured, selfLiberties: selfGrp.liberties.size };
+    }
+    play(r, c, color = this.turn) {
+      const check = this.isLegal(r, c, color);
+      if (!check.ok) return { ok: false, reason: check.reason };
+      const opp = color === BLACK ? WHITE : BLACK;
+      this.board[r][c] = color;
+      let capturedStones = [];
+      for (const [nr, nc] of this.neighbors(r, c)) {
+        if (this.board[nr][nc] === opp) {
+          const grp = this.getGroup(nr, nc);
+          if (grp.liberties.size === 0) {
+            for (const [sr, sc] of grp.stones) {
+              this.board[sr][sc] = EMPTY;
+              capturedStones.push([sr, sc]);
+            }
+          }
+        }
+      }
+      this.captures[color] += capturedStones.length;
+      const selfGrp = this.getGroup(r, c);
+      if (capturedStones.length === 1 && selfGrp.stones.length === 1 && selfGrp.liberties.size === 1) {
+        this.ko = { r: capturedStones[0][0], c: capturedStones[0][1] };
+      } else {
+        this.ko = null;
+      }
+      this.lastMove = { r, c, color };
+      this.turn = opp;
+      this.passes = 0;
+      return { ok: true, captured: capturedStones };
+    }
+    pass() {
+      const color = this.turn;
+      this.ko = null;
+      this.lastMove = { pass: true, color };
+      this.turn = color === BLACK ? WHITE : BLACK;
+      this.passes++;
+      if (this.passes >= 2) this.over = true;
+      return { ok: true, over: this.over };
+    }
+    estimateTerritory() {
+      // Influence + flood-fill Chinese area estimation
+      const n = this.size;
+      const map = Array.from({ length: n }, () => new Int8Array(n)); // 1=B, -1=W, 0=neutral
+      const visited = Array.from({ length: n }, () => new Uint8Array(n));
+      let bArea = 0, wArea = 0;
+
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (this.board[r][c] === BLACK) { bArea++; map[r][c] = 1; }
+          else if (this.board[r][c] === WHITE) { wArea++; map[r][c] = -1; }
+        }
+      }
+      // Pure surrounded territory
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (this.board[r][c] === EMPTY && !visited[r][c]) {
+            const region = [];
+            let touchB = false, touchW = false;
+            const q = [[r, c]];
+            visited[r][c] = 1;
+            while (q.length) {
+              const [cr, cc] = q.pop();
+              region.push([cr, cc]);
+              for (const [nr, nc] of this.neighbors(cr, cc)) {
+                const v = this.board[nr][nc];
+                if (v === BLACK) touchB = true;
+                else if (v === WHITE) touchW = true;
+                else if (!visited[nr][nc]) { visited[nr][nc] = 1; q.push([nr, nc]); }
+              }
+            }
+            if (touchB && !touchW) {
+              bArea += region.length;
+              for (const [rr, cc] of region) map[rr][cc] = 1;
+            } else if (touchW && !touchB) {
+              wArea += region.length;
+              for (const [rr, cc] of region) map[rr][cc] = -1;
+            } else {
+              // Influence radiation for open areas
+              for (const [rr, cc] of region) {
+                let inf = 0;
+                for (let sr = 0; sr < n; sr++) {
+                  for (let sc = 0; sc < n; sc++) {
+                    const sv = this.board[sr][sc];
+                    if (sv === EMPTY) continue;
+                    const d = Math.abs(sr - rr) + Math.abs(sc - cc);
+                    if (d <= 4) inf += (sv === BLACK ? 1 : -1) / (d * d + 0.5);
+                  }
+                }
+                if (inf > 0.35) { map[rr][cc] = 1; bArea += 0.65; }
+                else if (inf < -0.35) { map[rr][cc] = -1; wArea += 0.65; }
+              }
+            }
+          }
+        }
+      }
+      const komi = n === 9 ? 5.5 : 7.5;
+      const diff = bArea - (wArea + komi);
+      const winRateB = Math.max(3, Math.min(97, Math.round(50 + Math.tanh(diff / (n === 9 ? 10 : 18)) * 47)));
+      return { map, bScore: +(bArea.toFixed(1)), wScore: +((wArea + komi).toFixed(1)), diff: +(diff.toFixed(1)), winRateB, komi };
+    }
+  }
+
+  function coordStr(r, c, size) {
+    return COLS[c] + (size - r);
+  }
+
+  function getStarPoints(size) {
+    if (size === 9) return [[2,2],[2,6],[4,4],[6,2],[6,6]];
+    if (size === 13) return [[3,3],[3,9],[6,6],[9,3],[9,9]];
+    return [[3,3],[3,9],[3,15],[9,3],[9,9],[9,15],[15,3],[15,9],[15,15]];
+  }
+
+  /* ==================== AI ENGINE & TACTICAL TEACHING CLASSIFIER ==================== */
+  function isTrueEye(engine, r, c, color) {
+    for (const [nr, nc] of engine.neighbors(r, c)) {
+      if (engine.board[nr][nc] !== color) return false;
+    }
+    const diags = [[r-1,c-1],[r-1,c+1],[r+1,c-1],[r+1,c+1]].filter(([dr,dc]) => engine.inBounds(dr,dc));
+    const opp = color === BLACK ? WHITE : BLACK;
+    let oppDiag = 0;
+    for (const [dr, dc] of diags) {
+      if (engine.board[dr][dc] === opp) oppDiag++;
+    }
+    return diags.length < 4 ? oppDiag === 0 : oppDiag <= 1;
+  }
+
+  function evaluateMoveCandidate(engine, r, c, color) {
+    const check = engine.isLegal(r, c, color);
+    if (!check.ok) return null;
+    const n = engine.size;
+    const opp = color === BLACK ? WHITE : BLACK;
+    let score = 0;
+    const tags = [];
+
+    // Avoid filling own true eye!
+    if (isTrueEye(engine, r, c, color)) {
+      return { r, c, score: -120, tags: ['fill_eye'] };
+    }
+
+    // Check pre-move neighbor groups
+    let savesAtari = 0;
+    let putsOppInAtari = 0;
+    let capturesCount = check.captured;
+    let connectsFriendly = 0;
+    let cutsOpp = 0;
+    const friendlyGroupRoots = new Set();
+    const oppGroupRoots = new Set();
+
+    for (const [nr, nc] of engine.neighbors(r, c)) {
+      const v = engine.board[nr][nc];
+      if (v === color) {
+        const g = engine.getGroup(nr, nc);
+        const root = g.stones.map(s => s[0]*32+s[1]).sort((a,b)=>a-b)[0];
+        friendlyGroupRoots.add(root);
+        if (g.liberties.size === 1) savesAtari += g.stones.length;
+      } else if (v === opp) {
+        const g = engine.getGroup(nr, nc);
+        const root = g.stones.map(s => s[0]*32+s[1]).sort((a,b)=>a-b)[0];
+        oppGroupRoots.add(root);
+        if (g.liberties.size === 2) putsOppInAtari += g.stones.length;
+      }
+    }
+
+    // Simulate move
+    const sim = engine.clone();
+    sim.play(r, c, color);
+    const selfG = sim.getGroup(r, c);
+    const selfLibs = selfG.liberties.size;
+
+    // 1. Capture
+    if (capturesCount > 0) {
+      score += 45 + capturesCount * 28;
+      tags.push('capture');
+    }
+    // 2. Save own group in atari
+    if (savesAtari > 0) {
+      if (selfLibs >= 2) {
+        score += 36 + savesAtari * 22;
+        tags.push('save_atari');
+      } else {
+        score -= 18; // Still in atari, probably ladder/snapback
+        tags.push('self_atari');
+      }
+    }
+    // 3. Self-atari blunder
+    if (selfLibs === 1 && capturesCount === 0) {
+      score -= 42 + selfG.stones.length * 10;
+      tags.push('self_atari');
+    }
+    // 4. Put opponent in atari
+    if (putsOppInAtari > 0 && selfLibs >= 2) {
+      score += 24 + putsOppInAtari * 14;
+      tags.push('atari');
+    }
+    // 5. Connect 2+ friendly groups
+    if (friendlyGroupRoots.size >= 2) {
+      score += 18;
+      tags.push('connect');
+    }
+    // 6. Cut 2+ opponent groups
+    if (oppGroupRoots.size >= 2 && selfLibs >= 2) {
+      score += 20;
+      tags.push('cut');
+    }
+
+    // 7. Tiger's mouth / diagonal shape check
+    let diagFriendly = 0, diagOpp = 0;
+    for (const [dr, dc] of [[r-1,c-1],[r-1,c+1],[r+1,c-1],[r+1,c+1]]) {
+      if (engine.inBounds(dr, dc)) {
+        if (engine.board[dr][dc] === color) diagFriendly++;
+        else if (engine.board[dr][dc] === opp) diagOpp++;
+      }
+    }
+    if (diagFriendly >= 2 && friendlyGroupRoots.size === 0 && selfLibs >= 3) {
+      score += 11;
+      tags.push('tiger');
+    }
+
+    // 8. Positional value: Star points, 3rd/4th line (金角银边草肚皮)
+    const distEdgeR = Math.min(r, n - 1 - r);
+    const distEdgeC = Math.min(c, n - 1 - c);
+    const line = Math.min(distEdgeR, distEdgeC) + 1; // 1st line = edge
+    const stars = getStarPoints(n);
+    const isStar = stars.some(([sr, sc]) => sr === r && sc === c);
+
+    // Count local stones in 5x5
+    let localStones = 0;
+    for (let dr = -2; dr <= 2; dr++) {
+      for (let dc = -2; dc <= 2; dc++) {
+        if (engine.inBounds(r+dr, c+dc) && engine.board[r+dr][c+dc] !== EMPTY) localStones++;
+      }
+    }
+
+    if (isStar && localStones === 0) {
+      score += 26;
+      tags.push('star');
+    } else if ((distEdgeR === 2 || distEdgeR === 3) && (distEdgeC === 2 || distEdgeC === 3) && localStones <= 1) {
+      score += 21;
+      tags.push('corner');
+    } else if ((line === 3 || line === 4) && localStones <= 2) {
+      score += 12;
+      tags.push('side');
+    } else if (line === 1 && localStones === 0) {
+      score -= 16; // 1st line empty is slow
+      tags.push('first_line');
+    }
+
+    // Contact / fighting proximity
+    if (oppGroupRoots.size >= 1 && selfLibs >= 2) {
+      score += 10;
+      if (!tags.length) tags.push('press');
+    } else if (diagOpp >= 1 && selfLibs >= 3) {
+      score += 8;
+      if (!tags.length) tags.push('approach');
+    }
+
+    // Avoid empty triangle (愚形空三角)
+    let orthoF = 0;
+    for (const [nr, nc] of engine.neighbors(r, c)) {
+      if (engine.board[nr][nc] === color) orthoF++;
+    }
+    if (orthoF >= 2 && capturesCount === 0 && savesAtari === 0 && friendlyGroupRoots.size === 1) {
+      score -= 9;
+      tags.push('empty_tri');
+    }
+
+    // Slight center bonus in midgame
+    if (localStones >= 2 && selfLibs >= 3 && line >= 4) {
+      score += 6;
+      if (!tags.length) tags.push('center');
+    }
+
+    return { r, c, score, tags, selfLibs, capturesCount };
+  }
+
+  function getTopRecommendations(engine, color, count = 3) {
+    const cands = [];
+    const n = engine.size;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (engine.board[r][c] !== EMPTY) continue;
+        const ev = evaluateMoveCandidate(engine, r, c, color);
+        if (ev) cands.push(ev);
+      }
+    }
+    cands.sort((a, b) => b.score - a.score);
+    return cands.slice(0, count);
+  }
+
+  function chooseAIMove(engine, diffLevel = 2) {
+    const top = getTopRecommendations(engine, engine.turn, 10);
+    if (!top.length || top[0].score < -25) return { pass: true };
+
+    // Difficulty controls randomness & tactical sharpness
+    if (diffLevel === 1) {
+      // Beginner 20K: picks among top 6 with noise
+      const pool = top.slice(0, Math.min(6, top.length)).filter(m => m.score > -15);
+      return pool.length ? pool[Math.floor(Math.random() * pool.length)] : top[0];
+    }
+    if (diffLevel === 2) {
+      // 12K: picks among top 3
+      const pool = top.slice(0, Math.min(3, top.length));
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (diffLevel === 3) {
+      // 5K: top 2 weighted
+      return Math.random() < 0.72 || top.length < 2 ? top[0] : top[1];
+    }
+    // 1D / 5D: 1-ply opponent reply check on top 5 candidates
+    const opp = engine.turn === BLACK ? WHITE : BLACK;
+    const checkCount = diffLevel >= 5 ? 6 : 4;
+    let best = top[0], bestNet = -9999;
+    for (const cand of top.slice(0, checkCount)) {
+      const sim = engine.clone();
+      sim.play(cand.r, cand.c, engine.turn);
+      const oppTop = getTopRecommendations(sim, opp, 1);
+      const oppBestScore = oppTop.length ? oppTop[0].score : 0;
+      const net = cand.score - oppBestScore * (diffLevel >= 5 ? 0.55 : 0.35);
+      if (net > bestNet) { bestNet = net; best = cand; }
+    }
+    return best;
+  }
+
+  function buildTeachingExplanation(ev, color, size, mode = 'beginner') {
+    if (mode === 'silent') return null;
+    const who = color === BLACK ? '黑棋' : '白棋';
+    const pos = coordStr(ev.r, ev.c, size);
+    const t = ev.tags || [];
+    const isBeg = mode === 'beginner';
+
+    if (t.includes('capture')) {
+      return {
+        tag: `${pos} · 提子吃子`,
+        level: 'good',
+        text: isBeg
+          ? `${who}落子 ${pos} 直接吃掉对方 ${ev.capturesCount} 颗棋子！吃子不仅增加实空，还能让自己的棋瞬间变厚、增加气数。`
+          : `${who} ${pos} 提子获利（提 ${ev.capturesCount} 子），消除对方余味并确立局部厚势与实地优势。`
+      };
+    }
+    if (t.includes('save_atari')) {
+      return {
+        tag: `${pos} · 逃跑长气`,
+        level: 'good',
+        text: isBeg
+          ? `刚才己方棋子只剩一口气非常危险，${who}走 ${pos} 及时向外长气，保住了这串棋子不被对方提掉。`
+          : `${who} ${pos} 长气救出打吃之子，稳住自身棋形气数，避免局部受损。`
+      };
+    }
+    if (t.includes('atari')) {
+      return {
+        tag: `${pos} · 打吃叫吃`,
+        level: 'good',
+        text: isBeg
+          ? `${who}走 ${pos} 逼得对方只剩最后一口气（打吃）！下一步如果对方不逃跑，就能直接提掉它，掌握了进攻主动权。`
+          : `${who} ${pos} 先手打吃施压，压缩对方气数与眼位，借机整理己方外势。`
+      };
+    }
+    if (t.includes('cut')) {
+      return {
+        tag: `${pos} · 切断分断`,
+        level: 'good',
+        text: isBeg
+          ? `${who}在 ${pos} 把对方的两块棋切开了！棋子分开后就无法互相照应，接下来可以分别进攻孤棋。`
+          : `${who} ${pos} 犀利分断对方联络，令敌棋首尾难顾，趁机展开缠绕攻击。`
+      };
+    }
+    if (t.includes('connect')) {
+      return {
+        tag: `${pos} · 粘连补断`,
+        level: 'good',
+        text: isBeg
+          ? `${who}走 ${pos} 把原本分开的两块棋连成一体。连在一起的棋不容易被欺负，防守非常稳固。`
+          : `${who} ${pos} 补强断点、联络成片，消除对方分断手段，为后续反击打下厚实基础。`
+      };
+    }
+    if (t.includes('star')) {
+      return {
+        tag: `${pos} · 占据星位`,
+        level: 'good',
+        text: isBeg
+          ? `${who}抢占 ${pos} 星位！星位既能守住角落，又能向两条边快速扩张，是开局最均衡、最推荐的好点。`
+          : `${who} ${pos} 星位布局，兼顾角地与外势，行棋速度轻快，符合现代大局观。`
+      };
+    }
+    if (t.includes('corner')) {
+      return {
+        tag: `${pos} · 占角/守角`,
+        level: 'good',
+        text: isBeg
+          ? `俗话说“金角银边草肚皮”，${who}走 ${pos} 抢先经营角落，用最少的棋子就能围出扎实的地盘。`
+          : `${who} ${pos} 占据角部要点，效率最高，优先确保实地根基。`
+      };
+    }
+    if (t.includes('tiger')) {
+      return {
+        tag: `${pos} · 虎口补强`,
+        level: 'good',
+        text: isBeg
+          ? `${who}走 ${pos} 形成了一个结实的“虎口”形状，对方不敢轻易冲进来，自身棋形很有弹性。`
+          : `${who} ${pos} 虎口整型，兼顾眼位与联络，是攻防俱佳的本手。`
+      };
+    }
+    if (t.includes('side')) {
+      return {
+        tag: `${pos} · 边路拆边`,
+        level: 'good',
+        text: isBeg
+          ? `角部占完后，${who}走 ${pos} 在三、四线边路展开，像搭篱笆一样把地盘连成片。`
+          : `${who} ${pos} 沿三四线拆边扩张，平衡实地（三线）与外势（四线），拓展全局模样。`
+      };
+    }
+    if (t.includes('fill_eye')) {
+      return {
+        tag: `${pos} · 填自己真眼`,
+        level: 'warn',
+        text: isBeg
+          ? `注意！${pos} 是自己围出的宝贵“真眼”，自己填进去会减少活棋空间，通常不应该走这里。`
+          : `${pos} 为自填真眼之大恶手，无端损耗眼位与目数。`
+      };
+    }
+    if (t.includes('self_atari')) {
+      return {
+        tag: `${pos} · 自身撞气`,
+        level: 'warn',
+        text: isBeg
+          ? `危险！${who}走 ${pos} 后自己只剩一口气，很容易被对方直接提掉，建议先检查周围气数再落子。`
+          : `${pos} 属自紧气（送吃）疑形，易遭对方顺势提吃或借用。`
+      };
+    }
+    if (t.includes('first_line')) {
+      return {
+        tag: `${pos} · 一路缓手`,
+        level: 'amber',
+        text: isBeg
+          ? `${pos} 在棋盘最边缘的一路上，围地盘效率太低，开局和中盘尽量把棋走在三、四线更有价值。`
+          : `${pos} 落子一路死亡线，行棋过缓，大局上落后手。`
+      };
+    }
+    return {
+      tag: `${pos} · 稳健行棋`,
+      level: 'good',
+      text: isBeg
+        ? `${who}落子 ${pos}，积极争夺周围空间并与己方棋子呼应，保持局势平衡。`
+        : `${who} ${pos} 兼顾局部形与全局势力消长，属于稳健的本手推进。`
+    };
+  }
+
+  /* ==================== REALISTIC CANVAS BOARD RENDERER ==================== */
+  class GoBoardRenderer {
+    constructor(canvas, getSize) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.getSize = getSize;
+      this.woodCache = null;
+      this.woodCacheKey = '';
+      this.jitterSeed = {};
+    }
+    getJitter(r, c) {
+      if (!prefs.jitter) return { dx: 0, dy: 0 };
+      const key = r * 32 + c;
+      if (!this.jitterSeed[key]) {
+        const h1 = Math.sin(key * 12.9898) * 43758.5453;
+        const h2 = Math.sin(key * 78.233) * 43758.5453;
+        this.jitterSeed[key] = {
+          dx: ((h1 - Math.floor(h1)) - 0.5) * 2.4,
+          dy: ((h2 - Math.floor(h2)) - 0.5) * 2.4
+        };
+      }
+      return this.jitterSeed[key];
+    }
+    resize() {
+      const rect = this.canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(240, Math.floor(rect.width));
+      this.canvas.width = w * dpr;
+      this.canvas.height = w * dpr;
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.cssSize = w;
+      this.woodCache = null;
+    }
+    getMetrics() {
+      const n = this.getSize();
+      const w = this.cssSize || 400;
+      const pad = prefs.coords ? Math.max(22, w * 0.062) : Math.max(16, w * 0.045);
+      const cell = (w - pad * 2) / (n - 1);
+      return { n, w, pad, cell };
+    }
+    pointFromEvent(evt) {
+      const rect = this.canvas.getBoundingClientRect();
+      const x = (evt.clientX - rect.left);
+      const y = (evt.clientY - rect.top);
+      const { n, pad, cell } = this.getMetrics();
+      const c = Math.round((x - pad) / cell);
+      const r = Math.round((y - pad) / cell);
+      if (r < 0 || r >= n || c < 0 || c >= n) return null;
+      const px = pad + c * cell, py = pad + r * cell;
+      if (Math.hypot(x - px, y - py) > cell * 0.48) return null;
+      return { r, c };
+    }
+    buildWoodTexture(w, themeKey) {
+      const key = `${w}_${themeKey}`;
+      if (this.woodCache && this.woodCacheKey === key) return this.woodCache;
+      const off = document.createElement('canvas');
+      off.width = w; off.height = w;
+      const octx = off.getContext('2d');
+      const th = THEMES[themeKey] || THEMES.kaya;
+      const grad = octx.createLinearGradient(0, 0, w, w);
+      grad.addColorStop(0, th.bg1);
+      grad.addColorStop(1, th.bg2);
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, w, w);
+
+      // Procedural organic wood grain
+      octx.strokeStyle = th.grain;
+      for (let i = 0; i < 65; i++) {
+        octx.lineWidth = 0.6 + (i % 3) * 0.6;
+        octx.beginPath();
+        const baseX = (i / 65) * w;
+        for (let y = 0; y <= w; y += 16) {
+          const wave = Math.sin(y * 0.012 + i * 0.5) * 4 + Math.cos(y * 0.004 + i) * 2;
+          if (y === 0) octx.moveTo(baseX + wave, y);
+          else octx.lineTo(baseX + wave, y);
+        }
+        octx.stroke();
+      }
+      // Inner subtle wood bevel border
+      octx.strokeStyle = th.border;
+      octx.lineWidth = 4;
+      octx.strokeRect(2, 2, w - 4, w - 4);
+      this.woodCache = off;
+      this.woodCacheKey = key;
+      return off;
+    }
+    render(engine, opts = {}) {
+      if (!this.cssSize) this.resize();
+      const { n, w, pad, cell } = this.getMetrics();
+      const ctx = this.ctx;
+      const th = THEMES[prefs.theme] || THEMES.kaya;
+
+      // 1. Wood surface
+      const wood = this.buildWoodTexture(w, prefs.theme);
+      ctx.drawImage(wood, 0, 0, w, w);
+
+      // 2. Grid lines
+      ctx.strokeStyle = th.line;
+      for (let i = 0; i < n; i++) {
+        const pos = Math.round(pad + i * cell) + 0.5;
+        ctx.lineWidth = (i === 0 || i === n - 1) ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(pad, pos); ctx.lineTo(w - pad, pos);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(pos, pad); ctx.lineTo(pos, w - pad);
+        ctx.stroke();
+      }
+
+      // 3. Star points (星位)
+      ctx.fillStyle = th.line;
+      const starR = Math.max(2.6, cell * 0.095);
+      for (const [sr, sc] of getStarPoints(n)) {
+        ctx.beginPath();
+        ctx.arc(pad + sc * cell, pad + sr * cell, starR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. Coordinates
+      if (prefs.coords) {
+        ctx.fillStyle = th.coord;
+        ctx.font = `600 ${Math.max(9, Math.min(12, cell * 0.28))}px -apple-system, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < n; i++) {
+          const x = pad + i * cell;
+          const y = pad + i * cell;
+          ctx.fillText(COLS[i], x, pad * 0.45);
+          ctx.fillText(COLS[i], x, w - pad * 0.45);
+          ctx.fillText(String(n - i), pad * 0.44, y);
+          ctx.fillText(String(n - i), w - pad * 0.44, y);
+        }
+      }
+
+      // 5. Territory heatmap overlay (if toggled)
+      if (opts.territoryMap) {
+        const sq = cell * 0.34;
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            const v = opts.territoryMap[r][c];
+            if (v === 0 || engine.board[r][c] !== EMPTY) continue;
+            ctx.fillStyle = v === 1 ? 'rgba(24,22,18,0.45)' : 'rgba(252,248,240,0.68)';
+            ctx.fillRect(pad + c * cell - sq / 2, pad + r * cell - sq / 2, sq, sq);
+          }
+        }
+      }
+
+      // 6. Ko marker
+      if (engine.ko) {
+        const kx = pad + engine.ko.c * cell, ky = pad + engine.ko.r * cell;
+        const ks = cell * 0.32;
+        ctx.strokeStyle = '#b5493a';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(kx - ks / 2, ky - ks / 2, ks, ks);
+      }
+
+      // 7. AI Hints (选点推荐)
+      if (opts.hints && opts.hints.length) {
+        const hintColors = ['#2f8f5b', '#3b73b9', '#c98826'];
+        opts.hints.forEach((h, idx) => {
+          const hx = pad + h.c * cell, hy = pad + h.r * cell;
+          const hr = cell * 0.34;
+          ctx.save();
+          ctx.fillStyle = hintColors[idx] || hintColors[2];
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath();
+          ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.font = `700 ${Math.max(10, cell * 0.32)}px sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(idx === 0 ? '优' : String(idx + 1), hx, hy + 0.5);
+          ctx.restore();
+        });
+      }
+
+      // 8. Stones (Yunzi Black & Clamshell White)
+      const stoneR = cell * 0.455;
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const v = engine.board[r][c];
+          if (v === EMPTY) continue;
+          const j = this.getJitter(r, c);
+          const x = pad + c * cell + j.dx;
+          const y = pad + r * cell + j.dy;
+          this.drawStone(ctx, x, y, stoneR, v);
+        }
+      }
+
+      // 9. Move Numbers or Last Move Indicator
+      if (opts.moveNumbers && prefs.moveNums) {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `700 ${Math.max(9, Math.min(13, cell * 0.34))}px sans-serif`;
+        for (const key in opts.moveNumbers) {
+          const [r, c] = key.split(',').map(Number);
+          if (engine.board[r][c] === EMPTY) continue;
+          const j = this.getJitter(r, c);
+          ctx.fillStyle = engine.board[r][c] === BLACK ? '#f2ece1' : '#24201b';
+          ctx.fillText(String(opts.moveNumbers[key]), pad + c * cell + j.dx, pad + r * cell + j.dy + 0.5);
+        }
+      } else if (engine.lastMove && !engine.lastMove.pass) {
+        const { r, c, color } = engine.lastMove;
+        if (engine.board[r][c] !== EMPTY) {
+          const j = this.getJitter(r, c);
+          ctx.strokeStyle = color === BLACK ? '#e9dfcf' : '#26211b';
+          ctx.lineWidth = Math.max(1.8, cell * 0.065);
+          ctx.beginPath();
+          ctx.arc(pad + c * cell + j.dx, pad + r * cell + j.dy, stoneR * 0.42, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // 10. Pending Confirm Preview (Mobile Anti-Misclick) or Hover Ghost
+      if (opts.pending) {
+        const px = pad + opts.pending.c * cell, py = pad + opts.pending.r * cell;
+        ctx.save();
+        ctx.strokeStyle = '#b5493a';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(pad, py); ctx.lineTo(w - pad, py);
+        ctx.moveTo(px, pad); ctx.lineTo(px, w - pad);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.72;
+        this.drawStone(ctx, px, py, stoneR, engine.turn);
+        ctx.restore();
+      } else if (opts.hover && engine.board[opts.hover.r][opts.hover.c] === EMPTY) {
+        ctx.save();
+        ctx.globalAlpha = 0.35;
+        this.drawStone(ctx, pad + opts.hover.c * cell, pad + opts.hover.r * cell, stoneR, engine.turn);
+        ctx.restore();
+      }
+
+      // 11. Optional Puzzle/Lesson Highlight Ring
+      if (opts.highlight) {
+        const hx = pad + opts.highlight.c * cell, hy = pad + opts.highlight.r * cell;
+        ctx.save();
+        ctx.strokeStyle = '#2f8f5b';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(hx, hy, cell * 0.36, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    drawStone(ctx, x, y, r, color) {
+      // Soft realistic drop shadow
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x + r * 0.14, y + r * 0.16, r * 0.98, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(20, 14, 8, 0.32)';
+      ctx.fill();
+
+      if (color === BLACK) {
+        // Yunzi (墨玉微透绿光)
+        const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.32, r * 0.08, x, y, r);
+        g.addColorStop(0, '#505953');
+        g.addColorStop(0.35, '#222624');
+        g.addColorStop(0.86, '#121513');
+        g.addColorStop(1, '#1d2b24');
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = g;
+        ctx.fill();
+      } else {
+        // Clamshell (蛤碁石温润贝壳)
+        const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.65, '#f4efe6');
+        g.addColorStop(0.92, '#dfd7c8');
+        g.addColorStop(1, '#c9bfa9');
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = g;
+        ctx.fill();
+        // Subtle clamshell grain lines
+        ctx.strokeStyle = 'rgba(180, 170, 152, 0.25)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.65, 0.4, 2.3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ==================== MAIN GAME CONTROLLER (PLAY VIEW) ==================== */
+  const gameConfig = { mode: 'ai', size: 9, diff: 2, playerColor: BLACK };
+  const diffNames = { 1: '入门20K', 2: '初级12K', 3: '中级5K', 4: '高级1D', 5: '大师5D' };
+
+  const engine = new GoEngine(9);
+  const mainCanvas = document.getElementById('mainCanvas');
+  const mainRenderer = new GoBoardRenderer(mainCanvas, () => engine.size);
+
+  // Branching history: each branch is an array of snapshots { engineState, move, teach, winRateB }
+  let branches = [];
+  let activeBranchIdx = 0;
+  let currentStep = 0; // index inside branches[activeBranchIdx]
+
+  let showHints = false;
+  let cachedHints = [];
+  let showTerritory = false;
+  let pendingMove = null;
+  let hoverPt = null;
+  let aiThinking = false;
+  let bestOverrideHint = null;
+
+  function makeSnapshot(eng, moveInfo, teachInfo, wrB) {
+    return {
+      board: eng.board.map(row => Array.from(row)),
+      turn: eng.turn,
+      captures: { ...eng.captures },
+      ko: eng.ko ? { ...eng.ko } : null,
+      lastMove: eng.lastMove ? { ...eng.lastMove } : null,
+      passes: eng.passes,
+      over: eng.over,
+      move: moveInfo,
+      teach: teachInfo,
+      winRateB: wrB
+    };
+  }
+
+  function restoreSnapshot(snap) {
+    engine.board = snap.board.map(row => new Uint8Array(row));
+    engine.turn = snap.turn;
+    engine.captures = { ...snap.captures };
+    engine.ko = snap.ko ? { ...snap.ko } : null;
+    engine.lastMove = snap.lastMove ? { ...snap.lastMove } : null;
+    engine.passes = snap.passes;
+    engine.over = snap.over;
+  }
+
+  function initNewGame() {
+    aiThinking = false;
+    engine.reset(gameConfig.size);
+    showHints = false;
+    cachedHints = [];
+    showTerritory = false;
+    pendingMove = null;
+    bestOverrideHint = null;
+    document.getElementById('btnHint').classList.remove('active');
+    document.getElementById('btnTerritory').classList.remove('active');
+    document.getElementById('confirmBar').classList.remove('show');
+    document.getElementById('blunderBox').classList.remove('show');
+
+    const initSnap = makeSnapshot(engine, null, {
+      tag: '开局指导',
+      level: 'good',
+      text: '执黑先行！围棋开局讲究“金角银边草肚皮”，角落用最少的子就能围出稳固地盘。你可以先尝试落在星位（带黑点交叉点）或点击下方「选点提示」。'
+    }, 50);
+
+    branches = [[initSnap]];
+    activeBranchIdx = 0;
+    currentStep = 0;
+    userProgress.totalGames++;
+    persistAll();
+    mainRenderer.resize();
+    syncPlayUI();
+
+    if (gameConfig.mode === 'ai' && gameConfig.playerColor === WHITE) {
+      triggerAIMove();
+    }
+  }
+
+  function getMoveNumbersMap() {
+    const map = {};
+    const br = branches[activeBranchIdx];
+    for (let i = 1; i <= currentStep; i++) {
+      const m = br[i].move;
+      if (m && !m.pass) map[`${m.r},${m.c}`] = i;
+    }
+    return map;
+  }
+
+  function syncPlayUI() {
+    const br = branches[activeBranchIdx];
+    const snap = br[currentStep];
+    const isAI = gameConfig.mode === 'ai';
+    document.getElementById('nameBlack').textContent = isAI ? (gameConfig.playerColor === BLACK ? '黑方（你）' : '黑方（AI）') : '黑方';
+    document.getElementById('nameWhite').textContent = isAI ? (gameConfig.playerColor === WHITE ? '白方（你）' : '白方（AI）') : '白方';
+    document.getElementById('capBlack').textContent = engine.captures[BLACK];
+    document.getElementById('capWhite').textContent = engine.captures[WHITE];
+    document.getElementById('moveCounter').textContent = `第 ${currentStep} 手`;
+    document.getElementById('gameTag').textContent = `${engine.size}路 · ${isAI ? diffNames[gameConfig.diff] : '本地双人'}`;
+    document.getElementById('pillBlack').classList.toggle('turn', engine.turn === BLACK && !engine.over);
+    document.getElementById('pillWhite').classList.toggle('turn', engine.turn === WHITE && !engine.over);
+    document.getElementById('totalGamesLbl').textContent = `累计对局 ${userProgress.totalGames} 局`;
+
+    // Winrate
+    document.getElementById('winrateWrap').style.display = prefs.winrate ? 'flex' : 'none';
+    const wrB = snap.winRateB;
+    document.getElementById('wrBar').style.width = `${wrB}%`;
+    document.getElementById('wrBlackLbl').textContent = `黑棋胜率 ${wrB}%`;
+    document.getElementById('wrWhiteLbl').textContent = `白棋 ${100 - wrB}%`;
+    const est = engine.estimateTerritory();
+    document.getElementById('scoreDiffLbl').textContent = Math.abs(est.diff) < 1 ? '势均力敌' : (est.diff > 0 ? `黑领先约 ${est.diff} 目` : `白领先约 ${Math.abs(est.diff)} 目`);
+
+    // Teaching card
+    const tContent = document.getElementById('teachContent');
+    if (prefs.teachMode === 'silent') {
+      tContent.style.opacity = '0.45';
+      document.getElementById('teachTags').innerHTML = '<span class="tag-chip">纯净模式</span>';
+      document.getElementById('teachText').textContent = '当前为纯净无干扰模式，如需实时解析可在右上角切换“新手白话”或“进阶术语”。';
+      document.getElementById('blunderBox').classList.remove('show');
+    } else {
+      tContent.style.opacity = '1';
+      const t = snap.teach;
+      if (t) {
+        const cls = t.level === 'warn' ? 'warn' : (t.level === 'amber' ? 'amber' : '');
+        document.getElementById('teachTags').innerHTML = `<span class="tag-chip ${cls}">${t.tag}</span>`;
+        document.getElementById('teachText').textContent = t.text;
+      }
+    }
+
+    // Slider & Branches
+    const slider = document.getElementById('moveSlider');
+    slider.max = br.length - 1;
+    slider.value = currentStep;
+
+    const bList = document.getElementById('branchList');
+    bList.innerHTML = '';
+    branches.forEach((_, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'branch-chip' + (idx === activeBranchIdx ? ' active' : '');
+      btn.textContent = idx === 0 ? '主线对局' : `变化分支 ${idx}`;
+      btn.addEventListener('click', () => {
+        activeBranchIdx = idx;
+        currentStep = branches[idx].length - 1;
+        restoreSnapshot(branches[idx][currentStep]);
+        pendingMove = null; bestOverrideHint = null;
+        document.getElementById('confirmBar').classList.remove('show');
+        document.getElementById('blunderBox').classList.remove('show');
+        syncPlayUI();
+      });
+      bList.appendChild(btn);
+    });
+
+    // Render Canvas
+    const hintsToDraw = bestOverrideHint ? [bestOverrideHint] : (showHints ? cachedHints : null);
+    mainRenderer.render(engine, {
+      hints: hintsToDraw,
+      territoryMap: showTerritory ? est.map : null,
+      moveNumbers: getMoveNumbersMap(),
+      pending: pendingMove,
+      hover: hoverPt
+    });
+  }
+
+  function commitMove(r, c, isPlayerAction = true) {
+    if (engine.over) { showToast('对局已结束，可点击“新局”或“悔棋”继续'); return false; }
+    const color = engine.turn;
+
+    // Evaluate move BEFORE playing for teaching & blunder detection
+    const ev = evaluateMoveCandidate(engine, r, c, color);
+    if (!ev) {
+      const check = engine.isLegal(r, c, color);
+      showToast(check.reason || '此处不可落子');
+      return false;
+    }
+    const topBefore = getTopRecommendations(engine, color, 1);
+    const bestBefore = topBefore.length ? topBefore[0] : null;
+
+    // If we are not at the end of the active branch, create a new variation branch!
+    const br = branches[activeBranchIdx];
+    if (currentStep < br.length - 1) {
+      const newBranch = br.slice(0, currentStep + 1);
+      branches.push(newBranch);
+      activeBranchIdx = branches.length - 1;
+      showToast(`已创建变化分支 ${activeBranchIdx}，随时可切回原主线对比`);
+    }
+
+    const res = engine.play(r, c, color);
+    if (!res.ok) { showToast(res.reason); return false; }
+
+    playStoneSound(r, c, engine.size, res.captured.length > 0);
+    pendingMove = null;
+    bestOverrideHint = null;
+    showHints = false;
+    cachedHints = [];
+    document.getElementById('btnHint').classList.remove('active');
+    document.getElementById('confirmBar').classList.remove('show');
+
+    const est = engine.estimateTerritory();
+    const teach = buildTeachingExplanation(ev, color, engine.size, prefs.teachMode === 'silent' ? 'beginner' : prefs.teachMode);
+    const snap = makeSnapshot(engine, { r, c, color }, teach, est.winRateB);
+    branches[activeBranchIdx].push(snap);
+    currentStep = branches[activeBranchIdx].length - 1;
+
+    // Blunder check for human moves
+    const bBox = document.getElementById('blunderBox');
+    if (isPlayerAction && prefs.teachMode !== 'silent' && bestBefore && (ev.score <= -25 || (bestBefore.score - ev.score >= 34 && (bestBefore.r !== r || bestBefore.c !== c)))) {
+      const bestPos = coordStr(bestBefore.r, bestBefore.c, engine.size);
+      document.getElementById('blunderText').textContent =
+        `这一手（${coordStr(r, c, engine.size)}）局部亏损较大，AI 更推荐先走 ${bestPos}。你可以直接点击下方标出正手或一键悔棋重试。`;
+      bBox.dataset.br = bestBefore.r;
+      bBox.dataset.bc = bestBefore.c;
+      bBox.classList.add('show');
+    } else if (isPlayerAction) {
+      bBox.classList.remove('show');
+    }
+
+    syncPlayUI();
+
+    if (gameConfig.mode === 'ai' && !engine.over && engine.turn !== gameConfig.playerColor) {
+      triggerAIMove();
+    }
+    return true;
+  }
+
+  function triggerAIMove() {
+    if (aiThinking || engine.over) return;
+    aiThinking = true;
+    setTimeout(() => {
+      aiThinking = false;
+      if (engine.over || engine.turn === gameConfig.playerColor) return;
+      const mv = chooseAIMove(engine, gameConfig.diff);
+      if (mv.pass) {
+        handlePass(false);
+      } else {
+        commitMove(mv.r, mv.c, false);
+      }
+    }, 240);
+  }
+
+  function handlePass(isPlayer = true) {
+    if (engine.over) return;
+    const color = engine.turn;
+    const res = engine.pass();
+    const est = engine.estimateTerritory();
+    const who = color === BLACK ? '黑方' : '白方';
+    const teach = { tag: `${who}虚手`, level: 'amber', text: `${who}选择虚手（Pass）。若双方连续虚手，将自动进入终局点目。` };
+    branches[activeBranchIdx].push(makeSnapshot(engine, { pass: true, color }, teach, est.winRateB));
+    currentStep = branches[activeBranchIdx].length - 1;
+    syncPlayUI();
+    if (res.over) {
+      openReviewModal();
+    } else if (isPlayer && gameConfig.mode === 'ai' && engine.turn !== gameConfig.playerColor) {
+      triggerAIMove();
+    }
+  }
+
+  function handleUndo() {
+    if (aiThinking) return;
+    if (currentStep === 0) { showToast('已经是开局第一步啦'); return; }
+    // In AI mode, undo back to player's turn (usually 2 steps, or 1 if AI hasn't moved)
+    let target = currentStep - 1;
+    if (gameConfig.mode === 'ai' && currentStep >= 2 && engine.turn === gameConfig.playerColor) {
+      target = currentStep - 2;
+    }
+    currentStep = Math.max(0, target);
+    restoreSnapshot(branches[activeBranchIdx][currentStep]);
+    pendingMove = null; bestOverrideHint = null;
+    document.getElementById('confirmBar').classList.remove('show');
+    document.getElementById('blunderBox').classList.remove('show');
+    syncPlayUI();
+    showToast('已悔棋，可直接落子开启新变化');
+  }
+
+  // Main canvas interactions
+  mainCanvas.addEventListener('mousemove', (e) => {
+    if (aiThinking || engine.over) return;
+    const pt = mainRenderer.pointFromEvent(e);
+    if ((pt && (!hoverPt || pt.r !== hoverPt.r || pt.c !== hoverPt.c)) || (!pt && hoverPt)) {
+      hoverPt = pt;
+      syncPlayUI();
+    }
+  });
+  mainCanvas.addEventListener('mouseleave', () => {
+    if (hoverPt) { hoverPt = null; syncPlayUI(); }
+  });
+  mainCanvas.addEventListener('click', (e) => {
+    ensureAudio();
+    if (aiThinking || engine.over) return;
+    if (gameConfig.mode === 'ai' && engine.turn !== gameConfig.playerColor) return;
+    const pt = mainRenderer.pointFromEvent(e);
+    if (!pt) return;
+    const check = engine.isLegal(pt.r, pt.c, engine.turn);
+    if (!check.ok) { showToast(check.reason); return; }
+
+    if (prefs.confirmMove) {
+      if (pendingMove && pendingMove.r === pt.r && pendingMove.c === pt.c) {
+        commitMove(pt.r, pt.c, true);
+      } else {
+        pendingMove = pt;
+        document.getElementById('confirmCoord').textContent = `落子 ${coordStr(pt.r, pt.c, engine.size)}`;
+        document.getElementById('confirmBar').classList.add('show');
+        syncPlayUI();
+      }
+    } else {
+      commitMove(pt.r, pt.c, true);
+    }
+  });
+
+  document.getElementById('btnConfirmYes').addEventListener('click', () => {
+    if (pendingMove) commitMove(pendingMove.r, pendingMove.c, true);
+  });
+  document.getElementById('btnConfirmNo').addEventListener('click', () => {
+    pendingMove = null;
+    document.getElementById('confirmBar').classList.remove('show');
+    syncPlayUI();
+  });
+
+  document.getElementById('btnUndo').addEventListener('click', handleUndo);
+  document.getElementById('btnQuickUndo').addEventListener('click', handleUndo);
+  document.getElementById('btnShowBest').addEventListener('click', () => {
+    const bBox = document.getElementById('blunderBox');
+    bestOverrideHint = { r: Number(bBox.dataset.br), c: Number(bBox.dataset.bc) };
+    syncPlayUI();
+    showToast('已在棋盘用绿色「优」标出推荐正手');
+  });
+
+  document.getElementById('btnHint').addEventListener('click', () => {
+    if (aiThinking || engine.over) return;
+    showHints = !showHints;
+    bestOverrideHint = null;
+    document.getElementById('btnHint').classList.toggle('active', showHints);
+    if (showHints) {
+      cachedHints = getTopRecommendations(engine, engine.turn, 3);
+      if (cachedHints.length) {
+        const top = cachedHints[0];
+        const tip = buildTeachingExplanation(top, engine.turn, engine.size, prefs.teachMode === 'silent' ? 'beginner' : prefs.teachMode);
+        showToast(`推荐选点：${coordStr(top.r, top.c, engine.size)}（${tip.tag.split('·')[1] || '好点'}）`);
+      }
+    } else {
+      cachedHints = [];
+    }
+    syncPlayUI();
+  });
+
+  document.getElementById('btnTerritory').addEventListener('click', () => {
+    showTerritory = !showTerritory;
+    document.getElementById('btnTerritory').classList.toggle('active', showTerritory);
+    syncPlayUI();
+  });
+
+  document.getElementById('btnPass').addEventListener('click', () => handlePass(true));
+
+  document.getElementById('moveSlider').addEventListener('input', (e) => {
+    currentStep = Number(e.target.value);
+    restoreSnapshot(branches[activeBranchIdx][currentStep]);
+    pendingMove = null; bestOverrideHint = null;
+    document.getElementById('confirmBar').classList.remove('show');
+    syncPlayUI();
+  });
+  document.getElementById('btnStepBack').addEventListener('click', () => {
+    if (currentStep > 0) {
+      currentStep--;
+      restoreSnapshot(branches[activeBranchIdx][currentStep]);
+      syncPlayUI();
+    }
+  });
+  document.getElementById('btnStepFwd').addEventListener('click', () => {
+    const br = branches[activeBranchIdx];
+    if (currentStep < br.length - 1) {
+      currentStep++;
+      restoreSnapshot(br[currentStep]);
+      syncPlayUI();
+    }
+  });
+
+  document.getElementById('selTeachMode').value = prefs.teachMode;
+  document.getElementById('selTeachMode').addEventListener('change', (e) => {
+    prefs.teachMode = e.target.value;
+    persistAll();
+    syncPlayUI();
+  });
+
+  /* ==================== REVIEW & SGF EXPORT ==================== */
+  function openReviewModal() {
+    const est = engine.estimateTerritory();
+    const br = branches[activeBranchIdx];
+    const winner = est.diff >= 0 ? `黑方胜出（领先约 ${est.diff} 目）` : `白方胜出（领先约 ${Math.abs(est.diff)} 目）`;
+    document.getElementById('reviewVerdict').textContent = winner;
+    document.getElementById('rvBlackScore').textContent = est.bScore;
+    document.getElementById('rvWhiteScore').textContent = est.wScore;
+    document.getElementById('rvMoves').textContent = br.length - 1;
+
+    // SVG Winrate Curve
+    const wrap = document.getElementById('reviewChartWrap');
+    const pts = br.map((s, idx) => {
+      const x = br.length <= 1 ? 0 : (idx / (br.length - 1)) * 340;
+      const y = 96 - (s.winRateB / 100) * 90;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    wrap.innerHTML = `<svg viewBox="0 0 340 100" style="width:100%;height:100%">
+      <line x1="0" y1="50" x2="340" y2="50" stroke="rgba(128,128,128,0.3)" stroke-dasharray="4 3"/>
+      <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${pts}"/>
+    </svg>`;
+
+    // Find biggest swing
+    let maxSwing = 0, swingMove = 0;
+    for (let i = 1; i < br.length; i++) {
+      const d = Math.abs(br[i].winRateB - br[i - 1].winRateB);
+      if (d > maxSwing) { maxSwing = d; swingMove = i; }
+    }
+    const tipText = swingMove > 0
+      ? `本局最大胜负转折出现在第 ${swingMove} 手（胜率波动 ${maxSwing}%）。你可以关闭窗口后，拖动下方手数进度条回到第 ${swingMove - 1} 手尝试不同变化。`
+      : '对局尚在起步阶段，多下几手即可查看完整的胜率波动曲线与胜负手分析。';
+    document.getElementById('reviewTips').textContent = tipText;
+    openModal('modalReview');
+  }
+
+  document.getElementById('btnScoreEnd').addEventListener('click', openReviewModal);
+  document.getElementById('btnReviewNew').addEventListener('click', () => {
+    closeModal('modalReview');
+    openModal('modalNewGame');
+  });
+
+  document.getElementById('btnExportSGF').addEventListener('click', () => {
+    const br = branches[activeBranchIdx];
+    const alpha = 'abcdefghijklmnopqrs';
+    let sgf = `(;GM[1]FF[4]SZ[${engine.size}]KM[${engine.size === 9 ? 5.5 : 7.5}]PB[Black]PW[White]`;
+    for (let i = 1; i < br.length; i++) {
+      const m = br[i].move;
+      if (!m) continue;
+      const tag = m.color === BLACK ? 'B' : 'W';
+      sgf += m.pass ? `;${tag}[]` : `;${tag}[${alpha[m.c]}${alpha[m.r]}]`;
+    }
+    sgf += ')';
+    document.getElementById('sgfText').value = sgf;
+    openModal('modalSGF');
+  });
+
+  document.getElementById('btnCopySGF').addEventListener('click', () => {
+    const el = document.getElementById('sgfText');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(el.value).then(() => showToast('SGF 棋谱已复制到剪贴板')).catch(() => {
+        el.select(); document.execCommand('copy'); showToast('SGF 棋谱已复制');
+      });
+    } else {
+      el.select(); document.execCommand('copy'); showToast('SGF 棋谱已复制');
+    }
+  });
+
+  /* ==================== VIEW 2: TSUMEGO (LIFE & DEATH PUZZLES) ==================== */
+  const PUZZLES = [
+    {
+      id: 'p1', tier: '启蒙', title: '1. 一气提子', goal: '黑先提掉白子',
+      desc: '白棋只剩最后一口气了，找到它唯一的出口并将其提掉。',
+      hint: '观察白子上下左右四个方向，哪一个交叉点还是空的？',
+      black: [[3,4],[5,4],[4,3]], white: [[4,4]],
+      solutions: [[[4,5]]],
+      winMsg: '漂亮！堵住对方最后一口气即可提子，这是围棋吃子的最基本规则。',
+      failMsg: '白棋从 (4,5) 逃跑长气了，吃子一定要紧贴着堵住最后一口气。'
+    },
+    {
+      id: 'p2', tier: '启蒙', title: '2. 经典双吃', goal: '黑先一举两得',
+      desc: '找到一个关键交叉点，同时让两颗白子都只剩一口气（双吃），白棋顾此失彼必丢一子。',
+      hint: '找两颗白子共同相邻的那个交叉点。',
+      black: [[2,4],[3,5],[4,6]], white: [[3,4],[4,5]],
+      solutions: [[[4,4],[3,3],[5,5]], [[4,4],[5,5],[3,3]]],
+      winMsg: '完美双吃！同时打吃两块棋，对方救得了一个救不了另一个。',
+      failMsg: '白棋顺势连成一体逃脱了。试着落在两颗白子中间的交叉点！'
+    },
+    {
+      id: 'p3', tier: '启蒙', title: '3. 边路门吃', goal: '黑先关门吃白',
+      desc: '不要从一路直接打吃（那样白棋会往中腹逃跑），请从上方把门关住！',
+      hint: '白棋想往三路中腹逃跑，在它正前方立下一子封锁。',
+      black: [[0,3],[1,3],[1,5],[2,5],[0,6],[1,6]], white: [[1,4]],
+      solutions: [[[2,4],[0,4],[0,5]], [[2,4]]],
+      winMsg: '妙手关门！这就是“门吃”，把逃生大门封死后，白棋无论往哪钻都是死路。',
+      failMsg: '白棋从上方 (2,4) 逃到宽阔的中腹去了，再试着先把出口封住。'
+    },
+    {
+      id: 'p4', tier: '初级', title: '4. 直三做活', goal: '黑先净活',
+      desc: '黑棋被白棋紧紧包围在边上，内部有连续三个空点（直三）。请一招做出两只真眼！',
+      hint: '“直三点中”，三格正中间的交叉点是生死要点。',
+      black: [[0,2],[1,2],[1,3],[1,4],[1,5],[1,6],[0,6]],
+      white: [[0,1],[1,1],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[1,7],[0,7]],
+      solutions: [[[0,4]]],
+      winMsg: '正确！占据正中 (0,4) 后，左右两只真眼立即成型，黑棋永远杀不死。',
+      failMsg: '如果落偏了，白棋会抢占正中 (0,4) 破眼，黑棋只剩一只眼就会全灭！'
+    },
+    {
+      id: 'p5', tier: '初级', title: '5. 直三破眼杀棋', goal: '黑先杀白',
+      desc: '攻守互换！白棋内部有三个连续空点，请在它做出两眼之前一剑封喉。',
+      hint: '“敌之要点即我之要点”，抢先占领直三正中。',
+      black: [[0,1],[1,1],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[1,7],[0,7]],
+      white: [[0,2],[1,2],[1,3],[1,4],[1,5],[1,6],[0,6]],
+      solutions: [[[0,4]]],
+      winMsg: '精准点杀！直三的中腹要点被占，白棋无论怎么挣扎都只能剩一只眼。',
+      failMsg: '白棋抢先占了正中 (0,4) 做出两只真眼净活了。'
+    },
+    {
+      id: 'p6', tier: '初级', title: '6. 角部曲三做活', goal: '黑先净活',
+      desc: '角上拐弯的三个空点叫“曲三”，看似空间狭小，但只要占住拐角要点即可活棋。',
+      hint: '三格拐弯处的那个角点（1-1位）就是做活要点！',
+      black: [[0,2],[1,2],[2,2],[2,1],[2,0],[1,1]],
+      white: [[0,3],[1,3],[2,3],[3,3],[3,2],[3,1],[3,0]],
+      solutions: [[[0,0]]],
+      winMsg: '好棋！占住角部 (0,0) 把空间一分为二，(0,1) 与 (1,0) 形成完美两只真眼。',
+      failMsg: '白棋点进 (0,0) 破坏眼位，黑棋只剩一只眼无法活棋。'
+    },
+    {
+      id: 'p7', tier: '中级', title: '7. 扑与倒扑', goal: '黑先吃白三子',
+      desc: '直接从左边打吃会被白棋连回家。试试先主动送吃一子（扑），诱使白棋自撞紧气！',
+      hint: '先把一子投入 (0,5) 送给白棋提，看看提完之后白棋还剩几口气？',
+      black: [[0,3],[1,3],[2,4],[2,5],[1,6]],
+      white: [[1,4],[1,5],[0,6],[0,7]],
+      solutions: [[[0,5],[0,4],[0,5]]],
+      winMsg: '精彩绝伦的倒扑手筋！弃一子换三子，正是“舍小就大”的精髓。',
+      failMsg: '白棋走 (0,5) 顺利连回右边大部队了！再想想如何用“扑”切断联络。'
+    },
+    {
+      id: 'p8', tier: '中级', title: '8. 经典接不归', goal: '黑先吃白两子',
+      desc: '白棋两子想连回右边，如果从上面 (0,4) 堵会被白棋在 (1,5) 连回。请找到让白棋“想连却连不上”的一手！',
+      hint: '直接切断白棋与右边的联系并同时打吃它！',
+      black: [[0,3],[1,3],[2,3],[3,4],[2,5],[0,5]],
+      white: [[1,4],[2,4],[1,6],[1,7]],
+      solutions: [[[1,5]]],
+      winMsg: '漂亮！这就是“接不归”——白棋若强行在 (0,4) 连接，自身立刻无气自杀。',
+      failMsg: '白棋抢在 (1,5) 连回右边大块，前功尽弃了。'
+    },
+    {
+      id: 'p9', tier: '高级', title: '9. 刀把五点杀', goal: '黑先杀白',
+      desc: '白棋在角上围出了经典的“刀把五”形状，空间看似很大，但只要点中唯一的急所就能净杀！',
+      hint: '观察五个空点组成的刀把形，落在 2-2 位（刀柄与刀身交界处）。',
+      black: [[0,4],[1,4],[1,3],[2,3],[3,3],[3,2],[3,1],[3,0]],
+      white: [[0,3],[1,2],[2,2],[2,1],[2,0]],
+      solutions: [[[1,1]]],
+      winMsg: '一击必杀！刀把五的急所永远是内侧的 (1,1)，点中此处白棋绝无活路。',
+      failMsg: '白棋抢占了急所 (1,1)，瞬间做出两只真眼活棋了。'
+    },
+    {
+      id: 'p10', tier: '高级', title: '10. 刀把五做活', goal: '黑先净活',
+      desc: '同样是角部刀把五，现在轮到黑棋防守做活。抢先占领急所，不给白棋点杀机会！',
+      hint: '敌之要点即我之要点，立刻占领 2-2 急所！',
+      black: [[0,3],[1,2],[2,2],[2,1],[2,0]],
+      white: [[0,4],[1,4],[1,3],[2,3],[3,3],[3,2],[3,1],[3,0]],
+      solutions: [[[1,1]]],
+      winMsg: '稳如泰山！占据 (1,1) 后，无论白棋点哪边，黑棋都能轻松保留两只真眼。',
+      failMsg: '白棋反手点中 (1,1) 急所，黑棋顿时陷入死境。'
+    }
+  ];
+
+  let pzFilter = 'all';
+  let activePzIdx = 0;
+  let pzStep = 0;
+  let pzLocked = false;
+  let pzHintPt = null;
+  const pzEngine = new GoEngine(9);
+  const pzCanvas = document.getElementById('tsumegoCanvas');
+  const pzRenderer = new GoBoardRenderer(pzCanvas, () => 9);
+
+  function renderPuzzleList() {
+    const list = document.getElementById('puzzleList');
+    list.innerHTML = '';
+    const filtered = PUZZLES.filter(p => {
+      if (pzFilter === 'all') return true;
+      if (pzFilter === 'wrong') return userProgress.wrongPuzzles.includes(p.id);
+      return p.tier === pzFilter;
+    });
+    document.getElementById('puzzleStats').textContent = `${userProgress.solvedPuzzles.length}/${PUZZLES.length}`;
+    if (!filtered.length) {
+      list.innerHTML = '<div style="font-size:12px;color:var(--ink-muted);padding:14px;text-align:center">暂无对应题目（错题本空空如也，继续保持！）</div>';
+      return;
+    }
+    filtered.forEach(p => {
+      const idx = PUZZLES.indexOf(p);
+      const solved = userProgress.solvedPuzzles.includes(p.id);
+      const wrong = userProgress.wrongPuzzles.includes(p.id);
+      const btn = document.createElement('button');
+      btn.className = 'puzzle-item' + (idx === activePzIdx ? ' active' : '');
+      btn.innerHTML = `<div><div class="puzzle-item-title">${p.title}</div><div class="puzzle-item-sub">${p.tier} · ${p.goal}</div></div>
+        <span class="status-dot">${solved ? '✅' : (wrong ? '📕' : '○')}</span>`;
+      btn.addEventListener('click', () => loadPuzzle(idx));
+      list.appendChild(btn);
+    });
+  }
+
+  function loadPuzzle(idx) {
+    activePzIdx = idx;
+    const p = PUZZLES[idx];
+    pzEngine.reset(9);
+    for (const [r, c] of p.black) pzEngine.board[r][c] = BLACK;
+    for (const [r, c] of p.white) pzEngine.board[r][c] = WHITE;
+    pzStep = 0;
+    pzLocked = false;
+    pzHintPt = null;
+    document.getElementById('pzTitle').textContent = p.title;
+    document.getElementById('pzGoal').textContent = p.goal;
+    document.getElementById('pzTier').textContent = p.tier;
+    document.getElementById('pzDesc').textContent = p.desc;
+    const fb = document.getElementById('pzFeedback');
+    fb.className = 'feedback-banner';
+    fb.textContent = '请执黑落子作答，支持无限次重试。';
+    renderPuzzleList();
+    pzRenderer.resize();
+    pzRenderer.render(pzEngine, { highlight: pzHintPt });
+  }
+
+  pzCanvas.addEventListener('click', (e) => {
+    ensureAudio();
+    if (pzLocked) return;
+    const pt = pzRenderer.pointFromEvent(e);
+    if (!pt) return;
+    const check = pzEngine.isLegal(pt.r, pt.c, BLACK);
+    if (!check.ok) { showToast(check.reason); return; }
+
+    const p = PUZZLES[activePzIdx];
+    const res = pzEngine.play(pt.r, pt.c, BLACK);
+    playStoneSound(pt.r, pt.c, 9, res.captured.length > 0);
+    pzHintPt = null;
+
+    // Match against solution lines
+    const matched = p.solutions.find(seq => seq[pzStep] && seq[pzStep][0] === pt.r && seq[pzStep][1] === pt.c);
+    const fb = document.getElementById('pzFeedback');
+    if (matched) {
+      pzStep++;
+      if (pzStep >= matched.length) {
+        pzLocked = true;
+        fb.className = 'feedback-banner ok';
+        fb.textContent = '🎉 ' + p.winMsg;
+        if (!userProgress.solvedPuzzles.includes(p.id)) userProgress.solvedPuzzles.push(p.id);
+        userProgress.wrongPuzzles = userProgress.wrongPuzzles.filter(id => id !== p.id);
+        persistAll();
+        renderPuzzleList();
+      } else {
+        // White replies automatically
+        pzLocked = true;
+        pzRenderer.render(pzEngine);
+        setTimeout(() => {
+          const [wr, wc] = matched[pzStep];
+          const wres = pzEngine.play(wr, wc, WHITE);
+          playStoneSound(wr, wc, 9, wres.captured.length > 0);
+          pzStep++;
+          pzLocked = false;
+          fb.className = 'feedback-banner';
+          fb.textContent = '白棋已应手，请走出决定胜负的下一手！';
+          pzRenderer.render(pzEngine);
+        }, 320);
+        return;
+      }
+    } else {
+      // Wrong move: White plays counter-response (the vital point if available)
+      pzLocked = true;
+      if (!userProgress.wrongPuzzles.includes(p.id) && !userProgress.solvedPuzzles.includes(p.id)) {
+        userProgress.wrongPuzzles.push(p.id);
+        persistAll();
+        renderPuzzleList();
+      }
+      pzRenderer.render(pzEngine);
+      setTimeout(() => {
+        const vital = p.solutions[0][0];
+        if (pzEngine.isLegal(vital[0], vital[1], WHITE).ok) {
+          pzEngine.play(vital[0], vital[1], WHITE);
+          playStoneSound(vital[0], vital[1], 9, false);
+        }
+        fb.className = 'feedback-banner err';
+        fb.textContent = '❌ ' + p.failMsg + '（已自动收录至错题本，点“重新挑战”再试）';
+        pzRenderer.render(pzEngine);
+      }, 280);
+      return;
+    }
+    pzRenderer.render(pzEngine);
+  });
+
+  document.getElementById('puzzleFilters').addEventListener('click', (e) => {
+    const btn = e.target.closest('.filter-pill');
+    if (!btn) return;
+    pzFilter = btn.dataset.cat;
+    document.querySelectorAll('#puzzleFilters .filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+    renderPuzzleList();
+  });
+  document.getElementById('btnPzRetry').addEventListener('click', () => loadPuzzle(activePzIdx));
+  document.getElementById('btnPzHint').addEventListener('click', () => {
+    const p = PUZZLES[activePzIdx];
+    const target = p.solutions[0][pzStep] || p.solutions[0][0];
+    pzHintPt = { r: target[0], c: target[1] };
+    document.getElementById('pzFeedback').className = 'feedback-banner';
+    document.getElementById('pzFeedback').textContent = '💡 提示：' + p.hint;
+    pzRenderer.render(pzEngine, { highlight: pzHintPt });
+  });
+  document.getElementById('btnPzAnswer').addEventListener('click', () => {
+    loadPuzzle(activePzIdx);
+    const p = PUZZLES[activePzIdx];
+    const seq = p.solutions[0];
+    pzLocked = true;
+    seq.forEach((mv, i) => {
+      setTimeout(() => {
+        const col = i % 2 === 0 ? BLACK : WHITE;
+        const r = pzEngine.play(mv[0], mv[1], col);
+        playStoneSound(mv[0], mv[1], 9, r.captured.length > 0);
+        pzRenderer.render(pzEngine);
+        if (i === seq.length - 1) {
+          const fb = document.getElementById('pzFeedback');
+          fb.className = 'feedback-banner ok';
+          fb.textContent = '✨ 正解演示完毕：' + p.winMsg;
+        }
+      }, (i + 1) * 520);
+    });
+  });
+  document.getElementById('btnPzNext').addEventListener('click', () => {
+    loadPuzzle((activePzIdx + 1) % PUZZLES.length);
+  });
+
+  /* ==================== VIEW 3: BEGINNER TO MASTER GUIDE ==================== */
+  const LESSONS = [
+    {
+      id: 'l1', stage: '阶段一：零基础启蒙（30K–20K）', title: '1. 棋子的“气”与提子',
+      prose: '棋子放在交叉点上，与它直线相连的空交叉点叫做“气”。中央一颗子有 4 口气，边上 3 口气，角上只有 2 口气。当对方棋子的气全部被堵死（0 口气）时，就可以将其提离棋盘。',
+      tip: '实操练习：点击下方示范棋盘，亲自堵住白子最后一口气试试看！',
+      black: [[3,4],[5,4],[4,3]], white: [[4,4]], demo: [[4,5,BLACK]]
+    },
+    {
+      id: 'l2', stage: '阶段一：零基础启蒙（30K–20K）', title: '2. 禁着点与打劫规则',
+      prose: '如果一个交叉点落子后自己没有气，且不能提掉对方的子，这就是“禁着点（自杀手）”，规则禁止落子。另外，当双方反复互相提吃同一颗子时叫做“打劫”，规则规定被提后不能立刻回提，必须先在别处下一手（寻劫材）。',
+      tip: '提示：在对弈模式中，打劫禁着点会用红色方框清晰标出，帮助你熟悉规则。',
+      black: [[3,3],[4,2],[5,3],[4,4]], white: [[3,4],[5,4],[4,5]], demo: [[4,3,WHITE]]
+    },
+    {
+      id: 'l3', stage: '阶段二：初级进阶（19K–10K）', title: '3. 金角银边草肚皮',
+      prose: '围棋的终极目标是比谁围的地盘大。在角落借助两条天然边线，寥寥几子就能围出扎实空地（金角）；边路次之（银边）；中腹四面漏风，围空效率最低（草肚皮）。因此开局一定要先占四个角！',
+      tip: '点击“播放示范着法”感受标准 9 路开局占角与分投的节奏。',
+      black: [], white: [], demo: [[2,2,BLACK],[6,6,WHITE],[2,6,BLACK],[6,2,WHITE]]
+    },
+    {
+      id: 'l4', stage: '阶段二：初级进阶（19K–10K）', title: '4. 活棋的秘密：两只真眼',
+      prose: '一块棋只要内部拥有两只独立的“真眼”，就永远无法被杀死——因为对手无论先往哪只眼里落子都是自杀禁着点。理解“做眼”与“破眼”是跨入业余级位的核心分水岭。',
+      tip: '观察示范：黑棋落在 (0,4) 正中后，左右两只真眼牢不可破。',
+      black: [[0,2],[1,2],[1,3],[1,4],[1,5],[1,6],[0,6]],
+      white: [[0,1],[1,1],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[1,7],[0,7]],
+      demo: [[0,4,BLACK]]
+    },
+    {
+      id: 'l5', stage: '阶段三：中级提升（9K–1K）', title: '5. 连接与分断（攻防核心）',
+      prose: '“棋从断处生”。中盘战斗的本质就是把自己棋子连成厚实的一片，同时寻找对方棋形的薄弱断点将其切开，使对方两块孤棋无法互相照应，从而在攻击中顺势围空。',
+      tip: '点击示范，看黑棋如何一招切断白棋，令其首尾难顾。',
+      black: [[3,3],[4,4]], white: [[3,4],[4,3]], demo: [[2,4,BLACK],[2,3,WHITE],[3,5,BLACK]]
+    },
+    {
+      id: 'l6', stage: '阶段三：中级提升（9K–1K）', title: '6. 厚薄、急所与先手官子',
+      prose: '坚固无断点的棋叫“厚势”，要用来攻击对手而非单纯围小空；未活的弱棋叫“薄棋”，须优先补强。进入终局官子阶段，优先抢占“双先官子”（双方走都能保持先手的大官子），往往能逆转数目胜负。',
+      tip: '在 AI 对弈中切换“进阶术语”教学模式，系统会在实战中为你实时标注厚薄与先手。',
+      black: [[2,2],[2,3],[3,2],[4,2],[5,3]], white: [[2,6],[3,6],[5,6],[6,5]], demo: [[4,5,BLACK],[4,6,WHITE],[3,5,BLACK]]
+    },
+    {
+      id: 'l7', stage: '阶段四：高级与大师（1D–9D）', title: '7. AI 时代布局：星位点三三',
+      prose: '现代 AI 颠覆了传统“太早点三三亏损外势”的观念。当对方占星位且周边尚宽阔时，直接点入三三抢占实地、压缩对方角部，同时留出外势的余味，已成为职业与高段棋手的常规武器。',
+      tip: '播放示范：体验经典“星位点三三”的基本定型过程。',
+      black: [[2,2]], white: [], demo: [[1,1,WHITE],[1,2,BLACK],[2,1,WHITE],[3,2,BLACK],[1,3,WHITE]]
+    },
+    {
+      id: 'l8', stage: '阶段四：高级与大师（1D–9D）', title: '8. 大师复盘心法与自我精进',
+      prose: '高段棋手的突破往往来自“高质量复盘”。每盘棋结束后，不必纠结每一手微小误差，而是聚焦胜率曲线骤降的 TOP 3 恶手：区分是“计算失误（死活/手筋）”还是“方向错误（大局观）”，并回到原分支反复推演变化图。',
+      tip: '每局结束后点击「终局点目 / 复盘」，结合分支推演功能验证你的每一种构想！',
+      black: [[2,2],[2,6],[6,2],[4,4]], white: [[6,6],[4,6],[6,4]], demo: [[4,2,BLACK],[5,5,WHITE]]
+    }
+  ];
+
+  let activeLessonIdx = 0;
+  const lsEngine = new GoEngine(9);
+  const lsCanvas = document.getElementById('lessonCanvas');
+  const lsRenderer = new GoBoardRenderer(lsCanvas, () => 9);
+
+  function renderGuideSidebar() {
+    const sb = document.getElementById('guideSidebar');
+    sb.innerHTML = '';
+    const stages = [...new Set(LESSONS.map(l => l.stage))];
+    stages.forEach(st => {
+      const grp = document.createElement('div');
+      grp.className = 'stage-group';
+      grp.innerHTML = `<div class="stage-label"><span>${st}</span></div>`;
+      LESSONS.filter(l => l.stage === st).forEach(l => {
+        const idx = LESSONS.indexOf(l);
+        const done = userProgress.doneLessons.includes(l.id);
+        const btn = document.createElement('button');
+        btn.className = 'lesson-btn' + (idx === activeLessonIdx ? ' active' : '');
+        btn.innerHTML = `<span>${l.title}</span><span>${done ? '✅' : '›'}</span>`;
+        btn.addEventListener('click', () => loadLesson(idx));
+        grp.appendChild(btn);
+      });
+      sb.appendChild(grp);
+    });
+    const pct = Math.round((userProgress.doneLessons.length / LESSONS.length) * 100);
+    document.getElementById('guideProgressLbl').textContent = `学习进度 ${userProgress.doneLessons.length} / ${LESSONS.length} 课`;
+    document.getElementById('guideProgressBar').style.width = `${pct}%`;
+  }
+
+  function loadLesson(idx) {
+    activeLessonIdx = idx;
+    const l = LESSONS[idx];
+    lsEngine.reset(9);
+    for (const [r, c] of l.black) lsEngine.board[r][c] = BLACK;
+    for (const [r, c] of l.white) lsEngine.board[r][c] = WHITE;
+    document.getElementById('lessonStageTag').textContent = l.stage;
+    document.getElementById('lessonTitle').textContent = l.title;
+    document.getElementById('lessonProse').textContent = l.prose;
+    document.getElementById('lessonTip').textContent = '💡 ' + l.tip;
+    const done = userProgress.doneLessons.includes(l.id);
+    document.getElementById('btnMarkLesson').textContent = done ? '✅ 已掌握' : '标记已掌握';
+    renderGuideSidebar();
+    lsRenderer.resize();
+    lsRenderer.render(lsEngine);
+  }
+
+  lsCanvas.addEventListener('click', (e) => {
+    ensureAudio();
+    const pt = lsRenderer.pointFromEvent(e);
+    if (!pt) return;
+    const res = lsEngine.play(pt.r, pt.c, lsEngine.turn);
+    if (res.ok) {
+      playStoneSound(pt.r, pt.c, 9, res.captured.length > 0);
+      lsRenderer.render(lsEngine);
+    } else {
+      showToast(res.reason);
+    }
+  });
+
+  document.getElementById('btnLessonReset').addEventListener('click', () => loadLesson(activeLessonIdx));
+  document.getElementById('btnLessonDemo').addEventListener('click', () => {
+    loadLesson(activeLessonIdx);
+    const l = LESSONS[activeLessonIdx];
+    l.demo.forEach((mv, i) => {
+      setTimeout(() => {
+        const res = lsEngine.play(mv[0], mv[1], mv[2]);
+        playStoneSound(mv[0], mv[1], 9, res.captured.length > 0);
+        lsRenderer.render(lsEngine);
+      }, (i + 1) * 520);
+    });
+  });
+  document.getElementById('btnMarkLesson').addEventListener('click', () => {
+    const id = LESSONS[activeLessonIdx].id;
+    if (userProgress.doneLessons.includes(id)) {
+      userProgress.doneLessons = userProgress.doneLessons.filter(x => x !== id);
+    } else {
+      userProgress.doneLessons.push(id);
+      showToast('已标记掌握，继续向大师迈进！');
+    }
+    persistAll();
+    loadLesson(activeLessonIdx);
+  });
+
+  /* ==================== NAVIGATION, MODALS & SETTINGS ==================== */
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      const view = tab.dataset.view;
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t === tab));
+      document.querySelectorAll('.view-section').forEach(s => s.classList.toggle('active', s.id === `view-${view}`));
+      setTimeout(() => {
+        if (view === 'play') { mainRenderer.resize(); syncPlayUI(); }
+        if (view === 'tsumego') { pzRenderer.resize(); pzRenderer.render(pzEngine, { highlight: pzHintPt }); }
+        if (view === 'guide') { lsRenderer.resize(); lsRenderer.render(lsEngine); }
+      }, 30);
+    });
+  });
+
+  function openModal(id) { document.getElementById(id).classList.add('show'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.close));
+  });
+  document.querySelectorAll('.modal-mask').forEach(mask => {
+    mask.addEventListener('click', (e) => { if (e.target === mask) mask.classList.remove('show'); });
+  });
+
+  // New Game modal controls
+  document.getElementById('btnNewGame').addEventListener('click', () => openModal('modalNewGame'));
+  function bindSeg(id, cb) {
+    const el = document.getElementById(id);
+    el.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      el.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+      cb(btn.dataset.val);
+    });
+  }
+  bindSeg('segMode', (v) => {
+    gameConfig.mode = v;
+    document.getElementById('rowDiff').style.display = v === 'ai' ? 'block' : 'none';
+    document.getElementById('rowColor').style.display = v === 'ai' ? 'block' : 'none';
+  });
+  bindSeg('segSize', (v) => { gameConfig.size = Number(v); });
+  bindSeg('segDiff', (v) => { gameConfig.diff = Number(v); });
+  bindSeg('segColor', (v) => { gameConfig.playerColor = Number(v); });
+  document.getElementById('btnStartNewGame').addEventListener('click', () => {
+    closeModal('modalNewGame');
+    initNewGame();
+  });
+
+  // Settings modal controls
+  document.getElementById('btnSettings').addEventListener('click', () => openModal('modalSettings'));
+  bindSeg('segBoardTheme', (v) => {
+    prefs.theme = v;
+    persistAll();
+    redrawAllBoards();
+  });
+  function bindSwitch(id, key, onChange) {
+    const sw = document.getElementById(id);
+    sw.classList.toggle('on', !!prefs[key]);
+    sw.addEventListener('click', () => {
+      prefs[key] = !prefs[key];
+      sw.classList.toggle('on', prefs[key]);
+      persistAll();
+      if (onChange) onChange(prefs[key]);
+      redrawAllBoards();
+    });
+  }
+  function applyDark() {
+    document.documentElement.setAttribute('data-theme-mode', prefs.dark ? 'dark' : 'light');
+  }
+  applyDark();
+  bindSwitch('swDark', 'dark', applyDark);
+  bindSwitch('swConfirm', 'confirmMove');
+  bindSwitch('swJitter', 'jitter');
+  bindSwitch('swCoords', 'coords');
+  bindSwitch('swMoveNums', 'moveNums');
+  bindSwitch('swWinrate', 'winrate', () => syncPlayUI());
+
+  // Sound & Ambient buttons
+  const btnSound = document.getElementById('btnSound');
+  btnSound.textContent = prefs.sound ? '🔊' : '🔇';
+  btnSound.addEventListener('click', () => {
+    prefs.sound = !prefs.sound;
+    btnSound.textContent = prefs.sound ? '🔊' : '🔇';
+    persistAll();
+    showToast(prefs.sound ? '已开启拟真木盘落子音效' : '已静音');
+  });
+  document.getElementById('btnAmbient').addEventListener('click', () => {
+    toggleAmbientSound(!prefs.ambient);
+    showToast(prefs.ambient ? '已开启禅意微风环境音' : '已关闭环境音');
+  });
+
+  // Toast helper
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function redrawAllBoards() {
+    mainRenderer.woodCache = null;
+    pzRenderer.woodCache = null;
+    lsRenderer.woodCache = null;
+    syncPlayUI();
+    pzRenderer.render(pzEngine, { highlight: pzHintPt });
+    lsRenderer.render(lsEngine);
+  }
+
+  // Sync saved theme button state
+  document.querySelectorAll('#segBoardTheme .seg-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.val === prefs.theme);
+  });
+
+  window.addEventListener('resize', () => {
+    mainRenderer.resize(); syncPlayUI();
+    pzRenderer.resize(); pzRenderer.render(pzEngine, { highlight: pzHintPt });
+    lsRenderer.resize(); lsRenderer.render(lsEngine);
+  });
+
+  window.addEventListener('load', () => {
+    initNewGame();
+    loadPuzzle(0);
+    loadLesson(0);
+  });
+})();
+</script>
+</body>
+</html>

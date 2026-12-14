@@ -1,0 +1,55 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies & sync iOS
+        run: |
+          npm install
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+            npx capacitor-assets generate --ios --iconBackgroundColor '#9c7132' --splashBackgroundColor '#f4efe6' --splashBackgroundColorDark '#181715'
+          fi
+          npx cap sync ios
+
+      - name: Build Unsigned iOS App
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          zip -r ZenGo-v1.0.0-iOS-unsigned.ipa Payload
+          ls -lh ZenGo-v1.0.0-iOS-unsigned.ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZenGo-iOS-IPA
+          path: ZenGo-v1.0.0-iOS-unsigned.ipa
