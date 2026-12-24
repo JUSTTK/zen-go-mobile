@@ -1,0 +1,366 @@
+:root {
+  --paper: #fffdf6;
+  --surface: rgba(255,253,247,.94);
+  --ink: #252e29;
+  --muted: #657067;
+  --accent: #166251;
+  --jade: #16594b;
+  --soft: #e3eee6;
+  --tint: #f4f2e9;
+  --alert: #a94229;
+  --warm: #faede0;
+  --line: #2e443521;
+  --shadow: 0 6px 24px #32210c0c, 0 1px 3px #3927080a;
+  --serif: "Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;
+  --gap: clamp(20px, 3vw, 44px);
+  --head: 76px;
+  --pad: clamp(20px, 4vh, 52px);
+  --board: clamp(444px, calc(100vh - var(--head) - var(--pad) * 2 - 150px), 678px);
+  --side: clamp(344px, 29vw, 396px);
+  --radius: 17px;
+  --gutter: clamp(18px, 1.6vw, 26px);
+}
+:root[data-theme-mode="dark"] {
+  color-scheme: dark;
+  --paper: #1c2925;
+  --surface: rgba(29,43,38,.96);
+  --ink: #f3f2e8;
+  --muted: #afc0b8;
+  --accent: #9bdfc5;
+  --jade: #216553;
+  --soft: #29483d;
+  --tint: #273630;
+  --alert: #ffab89;
+  --warm: #4a362d;
+  --line: #e5f9ed26;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
+[hidden] { display: none !important }
+body {
+  margin: 0; color: var(--ink); background: #f7f3e8; font: 15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  background: linear-gradient(#fffffa35,#fbfff535), url("landscape.jpg") center / 100% 100% no-repeat;
+}
+[data-theme-mode=dark] body { background: #10201c }
+[data-theme-mode=dark] body::before { opacity: .15; filter: grayscale(.7) }
+button,select,textarea,input { color: inherit; font: inherit }
+button,select { background: none; cursor: pointer; border: 0; padding: 0; border-radius: 9px; touch-action: manipulation }
+button,.mode,summary { display: inline-flex; align-items: center; justify-content: center; gap: 8px }
+button { font-weight: 550; transition: background-color .18s,color .18s,box-shadow .18s,transform .16s }
+button:not(:disabled):active { transform: scale(.97) }
+button:disabled, input:disabled { opacity: .45; cursor: default }
+:focus-visible { outline: 3px solid #ce8521; outline-offset: 2px }
+h1,h2,p { margin: 0 }
+.icon { width: 1.35em; height: 1.35em; display: block; flex: none }
+h2,.card-head,.row,.modal-head,.study-head,.toggle-row,.players-bar,.player,.top-actions,.brand,.nav-tabs,.timeline-row { display: flex; align-items: center }
+.row,.card-head,.modal-head,.study-head,.players-bar,.toggle-row { justify-content: space-between }
+h2,.modal-title { font-family: var(--serif); font-size: 19px; font-weight: 700; gap: 9px; letter-spacing: .04em }
+h2 .icon { width: 21px; height: 21px; color: var(--accent) }
+.meta { color: var(--muted); font-size: 13px }
+.meta b { color: var(--ink); font-weight: 600 }
+.icon-btn { width: 40px; height: 40px; border-radius: 50%; flex: none }
+.mini-btn,.btn-sm { min-height: 43px; border: 1px solid var(--line); padding: 6px 12px; background: var(--surface); font-size: 14px }
+.mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.text-btn { color: var(--accent); min-height: 36px; font-size: 14px; font-weight: 650 }
+button.primary { background: var(--jade); color: white; border-color: transparent }
+button.active,.icon-btn[aria-pressed=true]:not(#btnSound) { background: var(--soft); color: var(--accent) }
+@media (hover:hover) {
+  button:not(:disabled):not(.primary):hover,.mode:hover,summary:hover { color: var(--accent); background-color: var(--soft) }
+  button.primary:hover { background-color: #247360 }
+}
+
+/* Header and responsive workspace */
+.topbar { padding: env(safe-area-inset-top,0) max(4vw,env(safe-area-inset-left)) 0 max(4vw,env(safe-area-inset-right)); border-bottom: 1px solid var(--line); background: var(--surface) }
+.toolbar { max-width: 1360px; height: var(--head); margin: auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center }
+.brand { gap: 13px; font: 700 26px/1 var(--serif); letter-spacing: .08em; white-space: nowrap }
+.brand span { background: #b44732; color: #fff9eb; border-radius: 7px 5px 7px 5px; font: 700 27px/1 "Kaiti SC","STKaiti","KaiTi",var(--serif); padding: 5px; letter-spacing: 0; box-shadow: inset 0 0 0 2px #b44732,inset 0 0 0 3px #fff2dba6; transform: rotate(-3deg) }
+.nav-tabs { height: 100%; gap: clamp(12px,2vw,34px) }
+.nav-tab { position: relative; height: 100%; padding: 0 15px; font-size: 16px; color: var(--muted); letter-spacing: .035em }
+.nav-tabs button.nav-tab.active { background: transparent; font-weight: 700 }
+.nav-tab.active::after { content: ""; position: absolute; bottom: -1px; left: 9px; right: 9px; height: 3px; background: var(--accent); border-radius: 3px }
+.top-actions { justify-self: end; gap: 10px; color: var(--ink) }
+.top-actions .icon-btn { border: 1px solid var(--line) }
+.main-wrap { padding: var(--pad) max(3vw,env(safe-area-inset-left),env(safe-area-inset-right)) calc(var(--pad) + env(safe-area-inset-bottom)) }
+.view-section { display: none }
+.view-section.active { display: block; animation: appear .24s ease }
+@keyframes appear { from { opacity: .45; transform: translateY(4px) } }
+.play-grid,.study-layout { display: grid; margin: auto; grid-template-columns: minmax(0,1fr) var(--side); gap: var(--gap); max-width: calc(var(--board) + var(--side) + var(--gap)); align-items: start }
+.board-col,.side-col,.study-board { min-width: 0 }
+.side-col { display: flex; flex-direction: column; gap: clamp(14px,2vh,22px) }
+.card,.action-bar,.confirm-bar { background: var(--surface); box-shadow: var(--shadow); border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden }
+.card { padding: var(--gutter) }
+.card-head { gap: 8px; min-height: 30px }
+
+/* Board, players and move controls */
+.players-bar { height: 52px; margin: 0 4px 15px }
+.player { gap: 13px }
+#pillWhite { text-align: right }
+.player-name { font-weight: 650; font-size: 16px; letter-spacing: .03em }
+.turn .player-name::after,.turn#pillWhite .player-name::before { content: ""; display:inline-block; width: 7px; height: 7px; background: #2e8967; vertical-align: middle; border-radius: 50%; margin: 0 0 3px 10px; box-shadow: 0 0 0 4px #3284671a }
+.turn#pillWhite .player-name::before { margin: 0 10px 3px 0 }
+#pillWhite .player-name::after { display: none }
+.stone { width: 42px; height: 42px; border-radius: 50%; box-shadow: 1px 4px 5px #271e1445, 1px 1px 1px #39241152 }
+.black { background: radial-gradient(ellipse at 34% 21%, #6b706e 0%, #323533 22%, #121313 57%, #080908 72%, #343633 89%) }
+.white { background: radial-gradient(ellipse at 34% 24%, white 0%, #fbfaf4 37%, #e3e0d7 67%, #c3c0b6 80%, #f8f5ee 93%); border: 1px solid #867c672b }
+#moveCounter { display: flex; align-items: center; justify-content: center; gap: 14px; color: var(--ink); font: 700 17px var(--serif) }
+#moveCounter::before,#moveCounter::after { content: ""; width: 30px; height: 1px; background: currentColor; opacity: .25 }
+#mobileTurn { display: none }
+.board-stage { width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 11px; background: #d39f59; box-shadow: 0 1px 0 #a16b30, 0 4px 0 #9a632e, 0 5px 0 #805122, 0 10px 12px #371c062b,0 18px 40px #4c2a111c }
+.board-stage canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: manipulation }
+.actions-wrap,.study-actions { margin-top: 22px }
+.action-bar,.confirm-bar { display: flex; padding: 8px; gap: 4px; min-height: 62px; align-items: stretch }
+.action-bar button { flex: 1; gap: 6px; font-size: 15px; white-space: nowrap }
+.action-bar .primary { flex: 1.24 }
+.confirm-bar { padding-left: 18px; gap: 10px }
+#confirmCoord { margin-right: auto; align-self: center }
+.confirm-bar .btn-sm { padding-inline: 18px }
+
+/* Match status, coach and history */
+.status-card { padding: 0; border: none }
+.scene { aspect-ratio: 3; padding: 0 var(--gutter) 4px; background: #0a4239 url("crane.jpg") center / 100% 100%; display: flex; flex-direction: column; justify-content: center; color: #e5eddc; font-size: 14px; letter-spacing: .035em; gap: 8px }
+.scene-title { font: 700 26px/1.3 var(--serif); color: #fff9e9; letter-spacing: .06em }
+#winrateWrap { padding: 15px var(--gutter) 19px; font-size: 14px }
+.winrate-track,.progress { height: 7px; border-radius: 10px; margin-top: 10px; background: #fff; box-shadow: inset 0 0 0 1px #67532b36; overflow: hidden }
+#wrBar { height: 100%; background: #242b29; border-right: 2px solid #c4bba7; transition: width .3s }
+.mode { border-radius: 9px; position: relative; background: var(--soft); color: var(--accent); font-size: 13px; font-weight: 600 }
+.mode select { appearance: none; -webkit-appearance: none; padding: 7px 30px 7px 12px }
+.mode option { color: var(--ink); background: var(--paper) }
+.mode .icon { position: absolute; right: 9px; width: 15px; pointer-events: none }
+.coach .card-head:has(+ :not([hidden])) { padding-bottom: 14px; border-bottom: 1px solid var(--line) }
+#teachContent { line-height: 1.78; font-size: 15px }
+.teach-line { margin-top: 14px }
+.teach-line + .teach-line { padding-top: 13px; border-top: 1px dashed var(--line) }
+.teach-line h3 { display: flex; align-items: center; margin: 0 0 5px; gap: 8px; color: var(--accent); font-size: 15px }
+.teach-line h3 .stone { width: 15px; height: 15px; box-shadow: 0 1px 3px #3924114d }
+.teach-line h3.warn,#quizResult.warn { color: var(--alert) }
+.teach-line p { overflow-wrap: anywhere }
+#teachContent .text-btn { margin-top: 9px; gap: 6px }
+#blunderBox,.feedback { border-radius: 10px; padding: 12px 14px; background: var(--soft); color: var(--accent); font-size: 14px; line-height: 1.75; margin-top: 14px }
+#blunderBox,.feedback.warn { color: var(--alert); background: var(--warm) }
+#blunderBox button { margin-left: 8px }
+.timeline-row { gap: 14px; margin: 15px 0 19px }
+.timeline-row button { width: 34px; height: 34px; background: var(--tint); border-radius: 9px }
+#moveSlider { flex: 1; width: 0; min-width: 0; height: 5px; margin: 0; accent-color: var(--accent); cursor: pointer }
+.branch-list { display: flex; flex-wrap: wrap; gap: 6px }
+.branch-list:not(:empty) { margin-bottom: 16px }
+.branch-chip { font-size: 13px; padding: 5px 9px; border: 1px solid var(--line) }
+.history .mini-btn { background: transparent }
+
+/* Study boards, searchable-by-level catalogs and quiz */
+.study-head { gap: 10px; margin-bottom: 16px; min-height: 50px }
+.study-head h2 { font-size: clamp(17px,1.6vw,22px); min-width: 0 }
+.study-head h2 span:first-child { font: 600 13px/1.5 -apple-system,"Microsoft YaHei",sans-serif; padding: 4px 9px; border-radius: 7px; background: var(--soft); color: var(--accent); flex: none }
+.study-head .mini-btn,[data-fold],.mobile-only { display: none }
+#relatedPuzzle { margin-top: 9px }
+.study-actions { display: grid; grid-template-columns: repeat(4,1fr); gap: 9px }
+.study-actions button { min-height: 47px; padding-inline: 5px; box-shadow: var(--shadow) }
+.study-card { padding: 0 }
+.study-card .card-head { padding: 15px var(--gutter) 0 }
+.study-text { padding: 16px var(--gutter) var(--gutter); line-height: 1.8 }
+#pzGoal { font-size: 21px; max-width: 56%; text-wrap: balance; letter-spacing: 0 }
+#lessonTip,.feedback { white-space: pre-line }
+#lessonQuiz { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 16px }
+summary { list-style: none; display: flex; cursor: pointer; justify-content: start; font-weight: 650; border-radius: 6px; color: var(--accent); padding: 3px 0 }
+summary::-webkit-details-marker { display: none }
+summary::after { content: "+"; margin-left: auto }
+details[open] summary::after { content: "−" }
+#quizTitle { margin: 10px 0 }
+#quizOptions { display: grid; gap: 7px; font-size: 14px }
+#quizOptions button { border: 1px solid var(--line); text-align: left; justify-content: start; padding: 8px 12px }
+#quizOptions button.wrong { background: var(--warm); color: var(--alert) }
+#quizResult:not(:empty) { padding-top: 10px; font-size: 14px }
+.library { padding: 16px var(--gutter) 10px }
+.filters { display: flex; margin: 13px -5px; gap: 1px; justify-content: space-between }
+.filters button { white-space: nowrap; font-size: 13px; padding: 7px 5px; flex: auto }
+.filters .active { background: var(--jade); color: white }
+.catalog { max-height: clamp(185px,calc(var(--board) - 329px),355px); overflow-y: auto; padding-right: 5px; margin: 0 -8px; scrollbar-width: thin; overscroll-behavior-y: contain }
+.catalog button { display: flex; width: 100%; text-align: left; font-size: 14px; justify-content: start; padding: 10px; min-height: 44px }
+.catalog .num { color: var(--muted); font-size: 13px; margin-right: 2px }
+.catalog .meta { margin-left: auto; flex-shrink: 0 }
+.catalog .retry { color: var(--alert) }
+.catalog .done { color: var(--accent) }
+.catalog h3 { font-size: 13px; margin: 12px 9px 5px; color: var(--accent) }
+.catalog p { padding: 15px; font-size: 14px; color: var(--muted) }
+.progress { background: var(--tint); margin-bottom: 6px; height: 5px; box-shadow: none }
+#guideProgressBar { height: 100%; background: var(--accent) }
+
+/* Dialogs */
+.modal-mask { display: none; position: fixed; inset: 0; z-index: 10; background: #0d1b165c; backdrop-filter: blur(5px); align-items: center; justify-content: center; padding: 16px }
+.modal-mask.show { display: flex }
+.modal-box { width: 100%; max-width: 440px; background: var(--paper); padding: 22px; border-radius: 18px; max-height: 88vh; max-height: 88dvh; overflow: auto; box-shadow: 0 20px 70px #0d1b1638 }
+.modal-head { margin-bottom: 14px }
+.modal-title { font-size: 21px }
+.form-row { margin-bottom: 16px }
+.form-label { display: block; font-size: 14px; font-weight: 650; color: var(--muted); margin-bottom: 8px }
+.seg-group { display: flex; background: var(--tint); padding: 4px; gap: 3px; border-radius: 11px }
+.seg-btn { flex: 1; padding: 10px 2px; font-size: 14px }
+.seg-btn.active { background: var(--paper); box-shadow: 0 1px 5px #152c2420; font-weight: 700 }
+.toggle-row { border-top: 1px solid var(--line); padding: 13px 0; gap: 15px }
+.switch { width: 44px; height: 26px; background: #88928c; border-radius: 22px; position: relative; flex-shrink: 0 }
+.switch::after { content:""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: white; border-radius: 50%; transition: transform .2s }
+.switch.on { background: var(--jade) }
+.switch.on::after { transform: translateX(18px) }
+.modal-box .act-btn { border-radius: 10px; font-weight: 650; min-height: 46px }
+.sgf-area,.review-chart-wrap,.stat-box { background: var(--tint); padding: 9px; border-radius: 9px; border: 1px solid var(--line) }
+.sgf-area { width: 100%; height: 106px; font: 13px monospace; resize: none }
+.review-chart-wrap { height: 120px; margin: 10px 0 }
+.stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 9px; margin: 14px 0 }
+.stat-box { text-align: center; font-size: 12px; color: var(--muted) }
+.stat-val { font-size: 18px; font-weight: 700; color: var(--accent) }
+.toast { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: 50%; transform: translate(-50%,-10px); transition: opacity .16s,transform .16s; background: #182b24; color: #fffdf6; width: max-content; max-width: 90%; font-size: 14px; border-radius: 12px; padding: 10px 20px; box-shadow: var(--shadow); pointer-events: none; z-index: 20; opacity: 0 }
+.toast.show { transform: translate(-50%,0); opacity: 1 }
+
+@media (max-height: 790px) {
+  :root { --head: 64px; --pad: 18px; --gutter: 17px; --side: clamp(332px,28vw,362px) }
+  .coach .card-head { padding-bottom: 9px }
+  .timeline-row { margin: 9px 0 12px }
+  .teach-line { margin-top: 9px }
+  .scene { aspect-ratio: 3.25 }
+  #winrateWrap { padding-block: 11px 14px }
+}
+@media (max-width: 950px) {
+  .nav-tab { padding: 0 10px }
+  .brand { font-size: 23px }
+  .action-bar button { gap: 4px; font-size: 14px }
+  .top-actions { gap: 5px }
+}
+@media (max-width: 820px) {
+  :root { --head: 56px; --pad: 12px; --gutter: 16px; --radius: 14px; --nav: 60px }
+  body::before { background-size: auto 100%; background-position: 18% center; opacity: .65 }
+  .toolbar { display: flex; justify-content: space-between }
+  .brand { font-size: 21px; gap: 10px }
+  .brand span { font-size: 23px; padding: 4px }
+  .top-actions { gap: 4px }
+  .top-actions .icon-btn { border: 0; width: 38px }
+  .nav-tabs { position: fixed; inset: auto 0 0; width: 100%; height: calc(var(--nav) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--paper); box-shadow: 0 -4px 20px #172e2310; border-top: 1px solid var(--line); z-index: 5; gap: 0 }
+  .nav-tab { flex: 1; flex-direction: column; font-size: 12px; gap: 3px }
+  .nav-tab .icon { width: 21px; height: 21px }
+  .nav-tab.active::after { bottom: auto; top: 0; width: 35px; margin: auto }
+  .main-wrap { padding-bottom: calc(var(--nav) + 20px + env(safe-area-inset-bottom)); padding-inline: max(3.5vw,env(safe-area-inset-left),env(safe-area-inset-right)) }
+  .play-grid,.study-layout { display: flex; flex-direction: column; gap: 13px; width: 100%; max-width: 536px }
+  .side-col,.board-col,.study-board { width: 100% }
+  .side-col { gap: 13px }
+  .players-bar { height: 45px; margin: 0 2px 10px }
+  .player { gap: 9px }
+  .player-name { font-size: 14px }
+  .player .meta { font-size: 12px }
+  .turn .player-name::after,.turn#pillWhite .player-name::before { display: none }
+  .turn .player-name,#mobileTurn { color: var(--accent) }
+  .stone { width: 33px; height: 33px }
+  #moveCounter { font-size: 15px; gap: 6px }
+  #moveCounter::before,#moveCounter::after { width: 12px }
+  #mobileTurn { display: block; margin-top: 3px; font-size: 12px; text-align: center; font-weight: 600 }
+  .board-stage { border-radius: 8px }
+  .actions-wrap,.study-actions { margin-top: 16px }
+  .action-bar,.confirm-bar { min-height: 64px; padding: 5px }
+  .action-bar button { font-size: 12px; flex-direction: column; gap: 3px }
+  .action-bar .icon { width: 19px; height: 19px }
+  .confirm-bar { padding: 9px; font-size: 14px }
+  .confirm-bar .btn-sm { padding-inline: 11px }
+  .coach { order: -1 }
+  .coach .card-head:has(+ :not([hidden])) { padding-bottom: 10px }
+  h2 { font-size: 17px }
+  .teach-line { margin-top: 10px }
+  .teach-line h3 { margin-bottom: 2px }
+  #teachContent { font-size: 14px }
+  .study-head { min-height: 42px; margin-bottom: 11px }
+  .study-head .mini-btn,[data-fold] { display: inline-flex; flex-shrink: 0 }
+  .mobile-only { display: block }
+  #pzGoal,#pzTitle,#lessonTip.initial { display: none }
+  #mobilePzTitle { font-size: 17px; letter-spacing: 0; max-width: 55% }
+  #mobileGoal { font-size: 15px; letter-spacing: 0 }
+  #lessonTask { font-size: 14px; line-height: 1.55; margin: -3px 2px 11px }
+  .study-head .mini-btn { padding: 6px 10px; min-height: 38px; gap: 5px }
+  .study-actions { gap: 6px }
+  .study-actions button { font-size: 13px; gap: 5px; min-height: 44px }
+  .study-card .scene { aspect-ratio: auto; padding-block: 12px; background-size: 100% auto; background-position: center 36%; gap: 4px }
+  #pzGoal { font-size: 18px }
+  .study-text { padding-block: 12px; font-size: 14px }
+  .study-text:has(.feedback:not(.initial)) { display: flex; flex-direction: column }
+  .study-text .feedback:not(.initial) { order: -1; margin: 0 0 10px }
+  .feedback { margin-top: 8px; padding: 10px 12px }
+  .library:not(.open) { display: none }
+  .library.open { position: fixed; z-index: 7; bottom: 0; left: 0; right: 0; max-height: 88vh; max-height: 88dvh; padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: var(--paper); border-radius: 23px 23px 0 0; display: flex; flex-direction: column; box-shadow: 0 0 0 150vh #0e201a75 }
+  .catalog { max-height: 62vh; padding-bottom: 12px }
+  .library .meta { margin-left: auto }
+}
+@media (max-width: 820px) and (max-height: 740px) {
+  :root { --head: 49px; --pad: 7px; --nav: 52px; --gutter: 13px }
+  .study-head { margin-bottom: 7px }
+  .study-head .mini-btn { min-height: 34px }
+  .actions-wrap,.study-actions { margin-top: 13px }
+  .play-grid,.study-layout,.side-col { gap: 10px }
+  .study-card .scene { display: none }
+  #lessonTask { font-size: 13px; margin: 0 0 8px }
+  .players-bar { margin-bottom: 7px }
+  .coach .card-head:has(+ :not([hidden])) { border: none; padding-bottom: 0 }
+  .teach-line { margin-top: 5px }
+}
+@media (max-width: 360px) {
+  .study-head h2 { font-size: 15px; gap: 5px }
+  .study-head h2 span:first-child { padding: 3px 5px; font-size: 12px }
+  .player { gap: 5px }
+  .stone { width: 26px; height: 26px }
+  .filters button,.seg-btn { font-size: 12px }
+  .mini-btn { padding-inline: 5px; font-size: 13px }
+}
+/* Short landscape screens need the whole board visible alongside the lesson. */
+@media (min-width: 560px) and (max-height: 550px) {
+  :root { --head: 44px; --pad: 8px; --gutter: 13px; --radius: 12px; --gap: 18px;
+    --board: clamp(190px,calc(100vh - 140px - env(safe-area-inset-bottom)),420px); --side: clamp(265px,45vw,380px) }
+  .topbar { padding-inline: max(12px,env(safe-area-inset-left),env(safe-area-inset-right)) }
+  .toolbar { display: flex; justify-content: space-between }
+  .brand { font-size: 18px; gap: 7px }
+  .brand span { padding: 3px; font-size: 20px }
+  body::before { background-size: 100% 100% }
+  .nav-tabs { position: static; height: 100%; padding: 0; gap: 3px; width: auto; border: none; background: none; box-shadow: none }
+  .nav-tab { flex: auto; flex-direction: row; font-size: 13px; gap: 5px; padding-inline: 6px }
+  .nav-tab.active::after { top: auto; bottom: -1px }
+  .nav-tab .icon { width: 17px; height: 17px }
+  .top-actions { gap: 2px }
+  .top-actions .icon-btn { border: 0; width: 34px; height: 36px }
+  .main-wrap { padding: 8px max(12px,env(safe-area-inset-left),env(safe-area-inset-right)) }
+  .play-grid,.study-layout { display: grid; gap: var(--gap); grid-template-columns: minmax(0,1fr) var(--side); max-width: calc(var(--board) + var(--side) + var(--gap)) }
+  .board-col,.study-board { position: sticky; top: 5px }
+  .player { gap: 4px }
+  .player .stone { width: 19px; height: 19px }
+  .player-name,#moveCounter,.study-head h2 { font-size: 13px }
+  .player .meta,#mobileTurn,#moveCounter::before,#moveCounter::after,.mobile-only { display: none }
+  .players-bar,.study-head { height: 24px; min-height: 24px; margin: 0 0 6px }
+  .study-head h2 { gap: 5px }
+  .study-head .mini-btn { font-size: 12px; min-height: 24px; padding: 2px 4px }
+  .study-head .mini-btn .icon,.action-bar .icon,.study-actions .icon { display: none }
+  .action-bar,.confirm-bar { min-height: 37px; padding: 3px }
+  .action-bar button,.study-actions button,.confirm-bar .btn-sm,#confirmCoord { font-size: 12px }
+  .confirm-bar .btn-sm { padding: 2px 7px; min-height: 31px }
+  .study-actions,.actions-wrap { margin-top: 11px }
+  .study-actions button { min-height: 36px }
+  .side-col { gap: 10px }
+  .coach { order: -1 }
+  h2 { font-size: 16px }
+  .study-text,#teachContent,.teach-line h3 { font-size: 14px }
+  .study-card .scene,#pzGoal,#pzTitle,#lessonTip.initial { display: block }
+  .study-card .scene { padding-block: 12px; aspect-ratio: auto; background-size: 100% 100% }
+  #pzGoal { font-size: 16px }
+  .catalog { max-height: 50vh }
+  .filters button { font-size: 12px; padding-inline: 3px }
+}
+@media (min-width: 560px) and (max-height: 375px) {
+  :root { --head: 37px; --board: max(189px,calc(100vh - 131px - env(safe-area-inset-bottom))) }
+  .nav-tab .icon,.study-head h2 span:first-child { display: none }
+  .study-head .mini-btn { font-size: 11px }
+  .study-head h2 { letter-spacing: 0; font-size: 12px }
+  .player-name,#moveCounter { font-size: 12px; letter-spacing: 0 }
+  .player .stone { width: 15px; height: 15px }
+  .action-bar { gap: 0 }
+  .action-bar button { font-size: 11px }
+  .confirm-bar,.study-actions { gap: 3px }
+  .study-actions button { padding: 2px 0; white-space: nowrap }
+  .confirm-bar .btn-sm,#confirmCoord { font-size: 11px }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition: none !important; animation: none !important }
+}

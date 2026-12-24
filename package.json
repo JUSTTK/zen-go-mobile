@@ -4,6 +4,7 @@
   "description": "弈境围棋 - 离线单机围棋跨端封装工程",
   "private": true,
   "scripts": {
+    "test": "node --test",
     "sync": "npx cap sync",
     "android": "npx cap open android",
     "ios": "npx cap open ios"

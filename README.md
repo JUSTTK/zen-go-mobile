@@ -1,111 +1,126 @@
 <div align="center">
 
-<img src="www/icon-512.png" alt="弈境围棋图标" width="120" height="120" style="border-radius: 24px;" />
+<img src="www/icon-512.png" width="76" height="76" alt="弈境围棋图标">
 
-# 弈境 · 禅意围棋（ZenGo）
+# 弈境围棋 · ZenGo
 
-**一方木盘，黑白乾坤——100% 离线、零广告、自带 AI 私教的跨端拟真围棋应用**
+**这手棋，为什么下在这里？**
 
-[![Build Android APK](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-android.yml/badge.svg)](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-android.yml)
-[![Build iOS IPA](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-ios.yml/badge.svg)](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-ios.yml)
-![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20Web-466857)
-![Offline](https://img.shields.io/badge/100%25-离线单机免联网-b5493a)
-![Zero Ads](https://img.shields.io/badge/纯净体验-零广告%20·%20无内购-b87d28)
+离线对弈 · 25 节互动课 · 40 道死活题 · 无广告
 
-[📥 立即下载安装包](#-立即下载安装) · [✨ 核心特色](#-为什么选择弈境围棋) · [🧩 内置题库与课程](#-内置死活题库与系统课程) · [🛠️ 本地构建](#️-本地开发与二次打包)
+[浏览器试玩](#开始下棋)　[手机界面](#看图试三手)　[下载安装](#下载安装)　[本地构建](#本地构建)
 
 </div>
 
----
+[![弈境围棋九路人机对弈，右侧同时讲解黑棋的空三角和白棋的分断，并提供回放与悔棋操作](docs/screenshots/game.png)](docs/screenshots/game.png)
 
-> 厌倦了满屏弹窗广告、悔棋要看视频、没网就打不开的围棋软件？
-> **「弈境围棋」** 为纯粹热爱围棋的人而生——无需联网、不弹广告、不设体力限制。无论是在飞机的万米高空、通勤地铁，还是深夜独处的一盏台灯下，打开即是一方温润如玉的实木棋盘与一位随叫随到的 AI 围棋导师。
+黑棋刚下在 **F5**，白棋就从 **E7** 切断了黑棋。如果黑棋先走 **D6** 呢？对弈时点「退回看建议」，就能回到那一手，换个走法，再切回主线比较。
 
----
+## 开始下棋
 
-## ✨ 为什么选择「弈境围棋」？
+下载并解压[项目源码](https://github.com/JUSTTK/zen-go-mobile/archive/refs/heads/main.zip)，保留完整的 `www/` 目录，用浏览器打开 `www/index.html` 就能离线玩，无需安装开发工具。
 
-### 🎋 1. 拟真禅意美学与物理级落子音效
-- **四大材质棋盘**：支持 **日本榧木**、**清雅竹木**、**深胡桃木** 与 **护眼宣纸** 实时切换，配合 **夜间护眼暗色模式**，久看不累眼。
-- **温润棋子与手工质感**：精细绘制墨玉微透绿光的**云子黑棋**与细腻贝壳纹路的**蛤碁石白棋**，开启「自然落子微偏移」还原真实手工落子的微妙错落感。
-- **实时物理合成声效**：无需外挂庞大音频文件，基于 Web Audio 实时合成清脆木盘落子声——**棋盘中央共鸣浑厚、边角清越**，提子更有棋子落入棋罐的清脆碰撞声；搭配一键开关的**禅意微风环境音**与手机触感震动，沉浸感拉满。
+- **第一次接触围棋**　从「学习指南」第 1 课开始。先学落子和数气，再试着吃掉一颗白子。每课都有棋盘演示和一道小测。
+- **想练几分钟**　打开「死活练习」，选一道启蒙题。你执黑，白棋自动回应。卡住时点「提示」，想慢慢看就点「演示」，再用「下一手」逐步查看。
+- **想下一整局**　点「新对局」，选 9 路快棋、13 路或 19 路。可以和五档难度的本地 AI 对弈，也可以两人共用一块屏幕。
 
-### 🧠 2. 伴随式 AI 私教：每一步都让你真正看懂围棋
-- **全规格 × 五档棋力**：支持 **9 路（快棋入门）/ 13 路（进阶）/ 19 路（标准）** 棋盘，提供 **入门 20K → 初级 12K → 中级 5K → 高级 1D → 大师 5D** 五档 AI 对弈，同时支持 **本地双人同屏手谈**。
-- **每步实时教学解读**：每落一子自动识别吃子、打吃、切断、虎口、星位占角、填眼、自紧气等棋形意图，支持自由切换 **「新手白话」 / 「进阶术语」 / 「纯净无干扰」** 三种模式。
-- **恶手即时预警与选点提示**：走出大亏棋时主动提醒，支持在棋盘标出 AI 推荐的绿色 **「优」** 正手或 **一键悔棋重下**；随时可开启 **Top-3 选点提示**、**实时胜率条** 与 **形势判断地盘热力图**。
+## 看图试三手
 
-### 🌿 3. 无限悔棋、变化分支推演与智能复盘
-- **真正无限次悔棋 & 任意手回退**：拖动时间轴滑块可瞬间回到对局任意一手；在历史局面落子不会覆盖原局，而是自动创建 **「变化分支」**，随时切回主线反复对比不同下法。
-- **终局点目与胜率曲线复盘**：双虚手或手动点目后，自动计算双方目数、绘制 **SVG 全场胜率波动曲线**，并精准定位整盘棋的**最大胜负转折手**。
-- **标准 SGF 棋谱导出**：一键生成并复制标准 `.sgf` 棋谱，方便分享或导入其他专业打谱工具。
+三张图都轮到黑棋。点图片可以放大，想好下一手，再展开对应的问题看答案。
 
-### 📱 4. 专为手机触控打磨的贴心细节
-- **手机防误触落子**：移动端默认开启十字准星预览 + 二次确认落子，9 路到 19 路棋盘单手也能精准落子不误点。
-- **全面屏安全区适配**：完整适配 iPhone 刘海屏 / 灵动岛与 Android 全面屏底部手势条。
-- **100% 离线持久化**：对局统计、死活题通关记录、错题本、课程学习进度与个人主题设置全部保存在本地，零隐私上传。
+<p align="center">
+  <a href="docs/screenshots/lesson.png"><img src="docs/screenshots/lesson.png" width="32%" alt="学习指南第 5 课，左右两个被白棋围住的空点，哪一个能提子？"></a>
+  <a href="docs/screenshots/atari.png"><img src="docs/screenshots/atari.png" width="32%" alt="深胡桃木棋盘与夜间模式，中央两颗黑子被打吃，金圈和红点标出棋块与最后一口气"></a>
+  <a href="docs/screenshots/practice.png"><img src="docs/screenshots/practice.png" width="32%" alt="死活练习第 14 题，黑棋在上边围出三个连续空点，怎样做出两只眼？"></a>
+</p>
 
----
+<details>
+<summary><strong>左图 · 学习指南</strong>　哪个空点能吃掉两颗白子？</summary>
 
-## 🧩 内置死活题库与系统课程
+**下在 G5。** 中间相连的两颗白子只剩 G5 这一口气。黑棋下进去先提走白子，自己就有了气。左边的 B5 吃不到白子，黑棋下进去也没气。
 
-| 模块 | 内容覆盖 | 交互体验 |
-| :--- | :--- | :--- |
-| **🧩 死活专项题库（10 题）** | 启蒙（一气提子、双吃、门吃）→ 初级（直三做活/杀棋、曲三）→ 中级（倒扑、接不归）→ 高级（刀把五点杀/做活） | 自动模拟白棋最强应手、错误自动收入**错题本**、分步提示与动画正解演示 |
-| **🎓 系统学习指南（8 课）** | 阶段一（30K–20K 气与打劫）→ 阶段二（19K–10K 金角银边与两眼活棋）→ 阶段三（9K–1K 分断厚薄与官子）→ 阶段四（1D–9D 星位点三三与大师复盘） | 每节课内置**可实操互动棋盘**与示范着法回放，边学边练即时掌握 |
+</details>
 
----
+<details>
+<summary><strong>中图 · 夜间对弈</strong>　金圈里的两颗黑子怎么逃？</summary>
 
-## 📥 立即下载安装
+**下在 F4。** 点一下黑子，金圈会标出连在一起的棋子，红点是它们最后一口气。黑棋沿红点接出去，就能和右边的黑棋连起来。
 
-本项目通过 **GitHub Actions** 自动云端构建最新双端安装包，点击上方或下方链接即可免费获取：
+</details>
 
-### 🤖 Android 安卓用户（支持 Android 5.1+）
-1. 进入仓库 **[Actions → Build Android APK](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-android.yml)**，点击最新一次绿色（✅）构建记录。
-2. 滑到页面底部 **Artifacts**，下载 **`ZenGo-Android-APK`** 并解压。
-3. 将 `app-release.apk` 传到手机点击安装即可（无需任何配置，开箱即玩）。
+<details>
+<summary><strong>右图 · 死活练习</strong>　上边三个空点，选哪一个能做活？</summary>
 
-### 🍎 iOS 苹果用户（支持 iOS 13.0+）
-1. 进入仓库 **[Actions → Build iOS IPA](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-ios.yml)**，点击最新一次绿色（✅）构建记录。
-2. 滑到页面底部 **Artifacts**，下载 **`ZenGo-iOS-IPA`** 并解压得到 `ZenGo-v1.0.0-iOS-unsigned.ipa`。
-3. 在电脑上使用 [Sideloadly](https://sideloadly.io/)、AltStore 或爱思助手，连接 iPhone / iPad 并登录个人免费 Apple ID 即可一键签名安装（安装后在手机「设置 → 通用 → VPN与设备管理」中信任证书即可运行）。
+**下在 E9。** 占住最上面三个空点的正中间，左右各留一个空点。白棋不能直接下进任何一边，黑棋就有了两只真眼。
 
-### 🌐 浏览器直接体验
-也可以直接下载本仓库，用任意现代浏览器打开 `www/index.html` 立即试玩（零构建依赖，单文件即开即用）。
+</details>
 
----
+### 从数气到复盘
 
-## 🛠️ 本地开发与二次打包
+**25 节课**分成五个阶段，依次学习落子与数气、吃子与救棋、做眼与手筋、布局与方向、收官与复盘。答对小测会自动记录进度，也可以手动标记掌握。部分课程末尾还有「练一练」，点一下就能接着做相关死活题。
 
-本项目基于 **HTML5 Canvas + 原生 JavaScript + Capacitor 6** 封装，轻量简洁、零冗余框架依赖。
+**40 道题**分为启蒙、初级、中级和高级，每档 10 题。先从提子、救棋和做眼练起，再挑战倒扑、征子、对杀、双活和劫争。答错的题会进入错题本，做对后自动移出。看演示不会计为解题成功。题库按预设的教学路线判题，其他可行走法可能尚未收录。
+
+## 对弈时的小技巧
+
+| 想做什么 | 怎么操作 |
+| --- | --- |
+| 选一个合适的落点 | 点「提示」，把棋盘上的数字和讲解中的选点理由对照起来看。 |
+| 看懂刚才的攻防 | 在「每手讲解」切换新手白话、进阶术语或关闭讲解。AI 回应后仍能看到自己上一手的解释。 |
+| 避免点错位置 | 手机对弈默认先预览，再点同一位置或「确认落子」。键盘用户可聚焦棋盘，用方向键选点、回车落子。 |
+| 换一块棋盘 | 在设置里切换榧木、竹木、深胡桃木或宣纸，调整夜间模式、坐标和手数。落子声和微风声可以分别开关。 |
+| 比较不同下法 | 在「棋局回放」退到轮你落子的那一手，换个点下就会创建分支。「导出棋谱」可复制当前分支截至这一手的 SGF。 |
+| 结束对局 | 双方连续选择「停一手」即结束。打开「点目复盘」查看形势曲线，跳回变化最大的一手之前。 |
+
+**计分与存档**　9 路白贴 5.5 目，13 路和 19 路白贴 7.5 目。形势条和地盘标记仅供参考，终局按盘面棋子与围空计分，不自动移除死棋。允许本地存储时，棋局、分支、回放位置、学习进度和偏好都保存在本机。新局会替换旧局，想保留棋谱请先导出。
+
+## 下载安装
+
+[![Android 构建状态](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-android.yml/badge.svg)](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-android.yml)
+[![iOS 构建状态](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-ios.yml/badge.svg)](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-ios.yml)
+
+登录 GitHub，打开下表中的构建页面，选择最近一次成功的运行记录，在页面底部的 **Artifacts** 下载对应压缩包。
+
+| 平台 | 构建页面 | 下载后 |
+| --- | --- | --- |
+| Android | [Build Android APK](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-android.yml) | 解压 `ZenGo-Android-APK`，将 `release/app-release.apk` 传到手机安装。 |
+| iPhone / iPad | [Build iOS IPA](https://github.com/JUSTTK/zen-go-mobile/actions/workflows/build-ios.yml) | 解压 `ZenGo-iOS-IPA`。其中的 `ZenGo-v1.0.0-iOS-unsigned.ipa` 未签名，需要签名后才能安装。 |
+
+Android 工作流每次构建都会生成新的签名，旧版可能无法直接覆盖安装。卸载会清除本地数据，请提前导出想保留的棋谱。
+
+## 本地构建
+
+游戏使用 HTML5 Canvas 和原生 JavaScript，移动端通过 Capacitor 6 封装。原生工程的最低系统目标为 Android 5.1（API 22）和 iOS 13。
+
+在项目根目录使用 Node.js 20 或更新版本运行测试。规则、选点、题解和课程测试只用到了 Node.js 内置模块。
 
 ```bash
-# 1. 安装依赖
+npm test
+```
+
+需要原生安装包时，安装依赖并同步 `www/` 下的静态资源。
+
+```bash
 npm install
+npm run sync
 
-# 2. 同步静态资源到 Android / iOS 原生工程
-npx cap sync
-
-# 3. 打开对应 IDE 进行真机调试或上架打包
-npx cap open android   # 使用 Android Studio
-npx cap open ios       # 使用 Xcode（需 macOS）
+# 按目标平台选择一个工程
+npm run android  # Android Studio
+npm run ios      # Xcode，需要 macOS
 ```
 
-### 目录结构
+<details>
+<summary>项目目录</summary>
+
 ```text
-.
-├── www/                  # 核心单机围棋源码（index.html + 图标 + PWA manifest）
-├── assets/               # 应用图标与浅色/深色启动页源文件
-├── android/              # Capacitor Android 原生工程
-├── ios/                  # Capacitor iOS 原生 Xcode 工程
-├── .github/workflows/    # GitHub Actions 双端自动云打包工作流
-└── capacitor.config.json # 跨端原生配置（包名 com.zengo.offline）
+www/                  离线应用、棋盘、题库和课程
+tests/                围棋规则、教学与题解回放测试
+docs/screenshots/     README 使用的游戏截图
+assets/               应用图标、启动页和插画说明
+android/              Android 原生工程
+ios/                  iOS 原生工程
+.github/workflows/    APK 和 IPA 构建流程
+capacitor.config.json 跨端配置与应用标识 com.zengo.offline
 ```
 
----
-
-<div align="center">
-
-**如果「弈境围棋」让你找回了一刻安静手谈的乐趣，欢迎点一颗 ⭐ Star 支持！**
-
-</div>
+</details>
