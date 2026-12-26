@@ -5,10 +5,7 @@ const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 
 const read = file => readFileSync(join(__dirname, '..', 'www', file), 'utf8');
-const html = read('index.html');
-const engine = html.slice(html.indexOf('class GoEngine'), html.indexOf('function coordStr'));
-const BLACK = 1, WHITE = 2;
-const GoEngine = runInNewContext(engine + '\nGoEngine', { EMPTY: 0, BLACK, WHITE });
+const { GoEngine, BLACK, WHITE } = require('../www/engine.js');
 const window = {};
 runInNewContext(read('puzzles.js'), { window });
 const puzzles = window.ZEN_PUZZLES;
@@ -39,10 +36,11 @@ function replay(id, count) {
 test('保留旧题进度，四个难度都有完整的题干、提示和逐手解释', () => {
   const ids = new Set(puzzles.map(p => p.id));
   assert.equal(ids.size, puzzles.length);
-  for (let i = 1; i <= 10; i++) assert.ok(ids.has('p' + i));
+  for (let i = 1; i <= 64; i++) assert.ok(ids.has('p' + i));
   for (const tier of ['启蒙', '初级', '中级', '高级']) {
-    assert.ok(puzzles.filter(p => p.tier === tier).length >= 10, tier);
+    assert.ok(puzzles.filter(p => p.tier === tier).length >= 16, tier);
   }
+  assert.deepEqual([...new Set(puzzles.map(p => p.topic))].sort(), ['提子', '救棋', '做眼', '破眼', '对杀', '打劫', '征子', '手筋'].sort());
   for (const p of puzzles) {
     assert.ok([p.title, p.goal, p.desc, ...p.hints, p.winMsg, p.failMsg, ...p.steps].every(s => s.trim()), p.id);
     assert.ok(p.solutions.length, p.id);
@@ -58,6 +56,10 @@ test('保留旧题进度，四个难度都有完整的题干、提示和逐手�
 test('逐条回放所有变化，检查落子、提子和轮次', () => {
   // An omitted puzzle is a non-capturing exercise, e.g. making two eyes.
   const takes = {
+    p41: [2], p42: [3], p47: [0, 0, 1], p48: [2], p49: [0, 0, 3], p50: [0, 0, 2], p51: [1], p52: [0, 0, 2],
+    p53: [0, 0, 1], p54: [0, 0, 10], p55: [...Array(8).fill(0), 6], p56: [0, 0, 0, 0, 4], p57: [0, 0, 1],
+    p59: [0, 0, 0, 2, 0, 1, 15], p60: [0, 1, 5], p61: [0, 0, 8],
+    p63: [0, 0, 0, 0, 1, 0, 2], p64: [1, 0, 0, 1, 0, 0, 3],
     p1: [1], p2: [0, 0, 1], p3: [0, 0, 2], p7: [0, 1, 3],
     p11: [1], p12: [1], p13: [2], p14: [3], p15: [2], p16: [4],
     p19: [2], p20: [1], p22: [1], p23: [2], p24: [0, 0, 3],
@@ -68,13 +70,21 @@ test('逐条回放所有变化，检查落子、提子和轮次', () => {
   for (const p of puzzles) {
     for (const line of p.solutions) {
       const game = setup(p);
+      // 逃征可以在第七手先提追兵，也可以再逃一手后提。
+      const expected = p.id === 'p62'
+        ? line.map((move, i) => i % 2 === 0 && move.join(',') === point('F6').join(',') ? 1 : 0)
+        : takes[p.id];
       line.forEach(([r, c], i) => {
         const step = p.title + ' 第 ' + (i + 1) + ' 手';
         assert.equal(game.turn, i % 2 === 0 ? BLACK : WHITE, step);
         const result = game.play(r, c);
         assert.ok(result.ok, step + ' ' + result.reason);
-        assert.equal(result.captured.length, takes[p.id]?.[i] ?? 0, step);
+        assert.equal(result.captured.length, expected?.[i] ?? 0, step);
       });
+      if (p.id === 'p62') {
+        assert.equal(expected.reduce((a, n) => a + n, 0), 1);
+        assert.ok(game.getGroup(...point('C3')).liberties.size >= 3);
+      }
     }
   }
 });
@@ -82,7 +92,8 @@ test('逐条回放所有变化，检查落子、提子和轮次', () => {
 test('做活题的眼位不可直接填入，接不归和打劫的禁着点正确', () => {
   const eyes = {
     p4: 'D9 F9', p6: 'B9 A8', p10: 'D8', p22: 'C9 E9',
-    p25: 'D5 F5 E4', p29: 'D4 G4', p34: 'C5 D6', p8: 'E9'
+    p25: 'D5 F5 E4', p29: 'D4 G4', p34: 'C5 D6', p8: 'E9',
+    p47: 'D1 G1', p57: 'D5', p63: 'D4'
   };
   for (const [id, locations] of Object.entries(eyes)) {
     const game = replay(id);
@@ -92,6 +103,9 @@ test('做活题的眼位不可直接填入，接不归和打劫的禁着点正�
       assert.equal(game.isLegal(r, c, WHITE).ok, false, id + ' ' + s);
     }
   }
+  assert.equal(replay('p51').isLegal(...point('D5')).ok, false);
+  assert.equal(replay('p64', 4).isLegal(...point('E6')).ok, false);
+  assert.equal(replay('p64', 6).ko, null);
   assert.equal(replay('p20').isLegal(...point('D5')).ok, false);
   assert.equal(replay('p31').ko, null);
   assert.equal(replay('p40', 4).isLegal(...point('E5')).ok, false);
@@ -102,31 +116,34 @@ test('对杀和双活题的公气准确，双活中谁先填公气谁被吃', ()
   function liberties(game, stone) {
     return new Set(game.getGroup(...point(stone)).liberties);
   }
-  for (const [id, black, white, eyes] of [['p30', 'E3', 'E4', 0], ['p37', 'E3', 'G4', 1], ['p39', 'C3', 'E4', 0]]) {
-    const game = replay(id, id === 'p39' ? 1 : 2);
+  for (const [id, black, white, eyes] of [['p30', 'E3', 'E4', 0], ['p37', 'E3', 'G4', 1], ['p39', 'C3', 'E4', 0], ['p61', 'D4', 'D6', 0]]) {
+    const seki = id === 'p39' || id === 'p61';
+    const game = replay(id, seki ? 1 : 2);
     const friendly = liberties(game, black);
     const enemy = liberties(game, white);
-    assert.equal(enemy.size, id === 'p39' ? 2 : 1, id);
+    assert.equal(enemy.size, seki ? 2 : 1, id);
     assert.equal(friendly.size, enemy.size + eyes, id);
     for (const liberty of enemy) assert.ok(friendly.has(liberty), id);
   }
-  for (const color of [BLACK, WHITE]) {
-    for (const [first, last] of [['D4', 'F4'], ['F4', 'D4']]) {
-      const game = replay('p39');
-      assert.ok(game.play(...point(first), color).ok);
-      const result = game.play(...point(last));
-      assert.ok(result.ok && result.captured.length > 1);
+  for (const [id, a, b] of [['p39', 'D4', 'F4'], ['p61', 'D5', 'F5']]) {
+    for (const color of [BLACK, WHITE]) {
+      for (const [first, last] of [[a, b], [b, a]]) {
+        const game = replay(id, 1);
+        assert.ok(game.play(...point(first), color).ok);
+        const result = game.play(...point(last));
+        assert.ok(result.ok && result.captured.length > 1);
+      }
     }
   }
 });
 
 test('破眼题的第一手能应对围空内的所有白棋防守', () => {
-  // These six enclosures have no outside liberties. White can play anywhere
+  // These enclosures have no outside liberties. White can play anywhere
   // inside or play elsewhere (pass). Black must find at least one continuation
   // against each reply. Restrict the search to a finite, proven capture.
   const spaces = {
     p5: 'B1 C1 D1', p21: 'F5 G5 G4', p26: 'D1 E1 F1 E2',
-    p9: 'D5 E5 F5 D4 E4', p33: 'D5 E5 F5 D4 E4 E6', p38: 'D5 E5 F5 E6 E4'
+    p9: 'D5 E5 F5 D4 E4', p33: 'D5 E5 F5 D4 E4 E6', p38: 'D5 E5 F5 E6 E4', p59: 'D5 E5 D4 E4'
   };
   for (const [id, coords] of Object.entries(spaces)) {
     const [r, c] = puzzles.find(p => p.id === id).white[0];
@@ -151,6 +168,56 @@ test('破眼题的第一手能应对围空内的所有白棋防守', () => {
       memo.set(key, result);
       return result;
     }
-    assert.equal(canCapture(replay(id, 1), 30), true, id);
+    const puzzle = puzzles.find(p => p.id === id);
+    const starts = new Set(puzzle.solutions.map(line => line[0].join(',')));
+    if (id === 'p59') assert.equal(starts.size, 4);
+    for (const first of starts) {
+      const game = setup(puzzle);
+      game.play(...first.split(',').map(Number));
+      assert.equal(canCapture(game, 30), true, id + ' ' + first);
+    }
+  }
+});
+
+test('新增题型的反打、征子和救棋符合提示中的气数', () => {
+  for (const [id, stone, counts] of [
+    ['p18', 'D4', [1, 2]],
+    ['p46', 'D5', [1, 2]], ['p46', 'E6', [2, 1]],
+    ['p52', 'E5', [2, 2, 1, 0]], ['p58', 'C4', [1, 2, 1, 5]],
+    ['p60', 'D5', [2, 1, 1, 0]], ['p62', 'C3', [1, 2, 1, 2, 1, 2, 1, 2, 1, 3]],
+    ['p64', 'A9', [2, 2, 1, 2]], ['p64', 'J2', [2, 2, 2, 2, 2, 1, 1, 0]]
+  ]) {
+    counts.forEach((expected, i) => {
+      assert.equal(replay(id, i).getGroup(...point(stone)).liberties.size, expected, id + ' 第 ' + i + ' 手');
+    });
+  }
+});
+
+test('连接只能暂时解围，继续追赶仍然可以提走整串棋', () => {
+  const game = replay('p18');
+  for (const s of ['E5', 'E3']) {
+    assert.ok(game.play(...point(s)).ok);
+    assert.equal(game.getGroup(...point('D4')).liberties.size, 1);
+  }
+  assert.equal(game.play(...point('E2')).captured.length, 4);
+});
+
+test('新增练习不能只将已有棋形旋转或翻面', () => {
+  const positions = new Map();
+  for (const p of [...puzzles].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))) {
+    const keys = [];
+    for (const swap of [true, false]) {
+      for (const flipY of [true, false]) {
+        for (const flipX of [true, false]) {
+          keys.push([p.black, p.white].map(group => group.map(([r, c]) => {
+            if (swap) [r, c] = [c, r];
+            return (flipY ? 8 - r : r) * 9 + (flipX ? 8 - c : c);
+          }).sort().join(',')).join('/'));
+        }
+      }
+    }
+    const key = keys.sort()[0];
+    if (Number(p.id.slice(1)) > 40) assert.ok(!positions.has(key), p.id + ' 重复了 ' + positions.get(key));
+    positions.set(key, p.id);
   }
 });

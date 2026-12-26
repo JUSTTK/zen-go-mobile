@@ -1,6 +1,15 @@
 // Line icons use currentColor so the same artwork works on paper and in night mode.
 const goIcon = (() => {
   const paths = {
+    focus: '<path d="M3 9V4a1 1 0 011-1h5m6 0h5a1 1 0 011 1v5m0 6v5a1 1 0 01-1 1h-5m-6 0H4a1 1 0 01-1-1v-5"/><circle cx="12" cy="12" r="3"/>',
+    shrink: '<path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/>',
+    save: '<path d="M6 21V5a2 2 0 012-2h8a2 2 0 012 2v16l-6-4Z"/>',
+    search: '<circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/>',
+    day: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M19 5l-1.4 1.4"/>',
+    rain: '<path d="M5 14a4 4 0 01-.2-8A6.5 6.5 0 0117 7a3.5 3.5 0 012 7M9 12l-3 7m8-7-4 10m8-8-2 5"/>',
+    shuffle: '<path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3m0-18 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3"/>',
+    end: '<path d="m6 6 7 6-7 6m12-13v14"/>',
+    branch: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6m0-2c6 0 12 1 12-4"/>',
     board: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/><circle cx="9" cy="9" r="2.4" fill="currentColor"/><circle cx="15" cy="15" r="2.4" fill="var(--paper)"/>',
     puzzle: '<path d="M3 9V5a2 2 0 012-2h4a3 3 0 106 0h4a2 2 0 012 2v4a3 3 0 100 6v4a2 2 0 01-2 2h-4a3 3 0 10-6 0H5a2 2 0 01-2-2v-4a3 3 0 100-6Z"/>',
     book: '<path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/>',

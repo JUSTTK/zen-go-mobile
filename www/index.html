@@ -21,8 +21,9 @@
       <button class="nav-tab" data-view="guide" data-icon="book">学习指南</button>
     </nav>
     <div class="top-actions">
-      <button class="icon-btn" id="btnSound" title="落子音效" aria-label="落子音效"></button>
-      <button class="icon-btn" id="btnAmbient" data-icon="leaf" title="微风环境音" aria-label="微风环境音"></button>
+      <button class="icon-btn" id="btnFocus" data-icon="focus" title="专注对弈" aria-label="专注对弈" aria-pressed="false"></button>
+      <button class="icon-btn" id="btnSound" title="棋子与操作音效" aria-label="棋子与操作音效"></button>
+      <button class="icon-btn" id="btnAmbient" data-icon="leaf" title="环境声" aria-label="环境声"></button>
       <button class="icon-btn" id="btnSettings" data-icon="settings" title="设置" aria-label="设置"></button>
     </div>
   </div>
@@ -40,6 +41,7 @@
           <div class="mid-status">
             <div id="moveCounter">第 0 手</div>
             <span id="mobileTurn" class="meta"></span>
+            <span id="miniGameTag"></span>
           </div>
           <div class="player" id="pillWhite">
             <div><div class="player-name" id="nameWhite">白棋 · AI</div><div class="meta">提子 <b id="capWhite">0</b></div></div>
@@ -48,6 +50,7 @@
         </div>
         <div class="board-stage">
           <canvas id="mainCanvas" aria-label="对弈棋盘"></canvas>
+          <div id="lens" hidden><canvas width="216" height="216"></canvas><b></b></div>
         </div>
         <div class="actions-wrap">
           <div class="action-bar">
@@ -61,6 +64,12 @@
             <b id="confirmCoord"></b>
             <button class="btn-sm" id="btnConfirmNo">取消</button>
             <button class="btn-sm primary" id="btnConfirmYes" data-icon="check">确认落子</button>
+          </div>
+          <div class="line-controls" id="variationBar" hidden>
+            <button class="btn-sm" id="exitLine" data-icon="close">结束预演</button>
+            <button class="icon-btn" id="linePrev" data-icon="back" aria-label="预演上一步"></button>
+            <b id="lineCount"></b>
+            <button class="icon-btn" id="lineNext" data-icon="next" aria-label="预演下一步"></button>
           </div>
         </div>
       </div>
@@ -83,7 +92,7 @@
 
         <div class="card coach">
           <div class="card-head">
-            <h2 data-icon="feather">每手讲解</h2>
+            <h2 data-icon="feather"><span id="coachTitle">每手讲解</span></h2>
             <label class="mode" data-icon="down">
               <select id="selTeachMode" aria-label="选择讲解方式">
                 <option value="beginner">新手白话</option>
@@ -93,6 +102,7 @@
             </label>
           </div>
           <div id="teachContent" aria-live="polite"></div>
+          <button class="text-btn" id="learnMove" hidden></button>
           <div id="blunderBox" hidden>
             <span id="blunderText"></span>
             <button class="text-btn" id="btnShowBest">退回看建议</button>
@@ -102,6 +112,7 @@
         <div class="card history">
           <div class="card-head">
             <h2 data-icon="history">棋局回放</h2>
+            <button class="text-btn" id="resumeEnd" data-icon="end" hidden>回到最新</button>
             <span class="meta" id="branchHint"></span>
           </div>
           <div class="timeline-row">
@@ -124,7 +135,10 @@
       <div class="study-board">
         <div class="study-head">
           <h2><span id="pzTier"></span><span id="pzTitle"></span><span class="mobile-only" id="mobileGoal"></span></h2>
-          <button class="mini-btn" data-icon="list" data-library="puzzles">选题</button>
+          <div class="study-tools">
+            <button class="icon-btn" data-icon="save" id="bookmark" title="收藏本题" aria-label="收藏本题"></button>
+            <button class="mini-btn" data-icon="list" data-library="puzzles">选题</button>
+          </div>
         </div>
         <div class="board-stage"><canvas id="tsumegoCanvas" aria-label="死活题棋盘，执黑作答"></canvas></div>
         <div class="study-actions">
@@ -140,6 +154,10 @@
           <div class="study-text">
             <p id="pzDesc"></p>
             <div class="feedback" id="pzFeedback" role="status"></div>
+            <button class="daily" id="dailyStart" data-icon="day">
+              <span id="dailyLabel"></span><span id="dailyTrack"></span>
+              <span data-icon="next"></span>
+            </button>
           </div>
         </div>
         <div class="card library" id="puzzles">
@@ -148,13 +166,20 @@
             <span class="meta" id="puzzleStats"></span>
             <button class="icon-btn" data-icon="close" aria-label="收起题库" data-fold></button>
           </div>
+          <div class="library-tools">
+            <label class="search" data-icon="search"><input type="search" id="puzzleQuery" placeholder="搜题名或棋形" aria-label="搜索死活题"></label>
+            <select id="topic" aria-label="选择练习主题"><option value="">全部主题</option></select>
+            <button id="randomPz" class="icon-btn" data-icon="shuffle" aria-label="随机选题" title="随机选题"></button>
+          </div>
           <div id="puzzleFilters" class="filters">
             <button data-cat="all">全部</button>
             <button data-cat="启蒙">启蒙</button>
             <button data-cat="初级">初级</button>
             <button data-cat="中级">中级</button>
             <button data-cat="高级">高级</button>
-            <button data-cat="wrong">错题本</button>
+            <button data-cat="new">未解</button>
+            <button data-cat="wrong">错题</button>
+            <button data-cat="saved">收藏</button>
           </div>
           <div class="catalog" id="puzzleList"></div>
         </div>
@@ -200,6 +225,10 @@
             <button class="icon-btn" data-icon="close" aria-label="收起目录" data-fold></button>
           </div>
           <div class="progress"><div id="guideProgressBar"></div></div>
+          <div class="library-tools">
+            <label class="search" data-icon="search"><input type="search" id="lessonQuery" placeholder="搜课程或知识点" aria-label="搜索课程"></label>
+            <button id="nextUnlearned" class="text-btn">下一节未学</button>
+          </div>
           <div class="catalog" id="guideSidebar"></div>
         </div>
       </aside>
@@ -238,6 +267,7 @@
         <button class="seg-btn" data-val="4">高级</button>
         <button class="seg-btn" data-val="5">挑战</button>
       </div>
+      <p id="levelInfo" class="meta"></p>
     </div>
     <div class="form-row" id="rowColor">
       <span class="form-label">执子选择</span>
@@ -255,11 +285,16 @@
 <div class="modal-mask" id="modalSettings">
   <div class="modal-box">
     <div class="modal-head">
-      <div class="modal-title">棋盘与偏好</div>
+      <div class="modal-title">偏好设置</div>
       <button class="icon-btn" data-close="modalSettings">✕</button>
     </div>
+    <div id="settingsTabs" class="seg-group">
+      <button class="seg-btn active" data-val="boardSettings" data-icon="board">棋盘</button>
+      <button class="seg-btn" data-val="soundSettings" data-icon="sound">声音与触感</button>
+    </div>
+    <div id="boardSettings">
     <div class="form-row">
-      <span class="form-label">棋盘材质主题</span>
+      <span class="form-label">棋盘材质</span>
       <div class="seg-group" id="segBoardTheme">
         <button class="seg-btn active" data-val="kaya">日本榧木</button>
         <button class="seg-btn" data-val="bamboo">清雅竹木</button>
@@ -291,6 +326,24 @@
       <span>显示形势估计</span>
       <button class="switch on" id="swWinrate"></button>
     </div>
+    <div class="toggle-row">
+      <span>落子和提子动画</span>
+      <button class="switch" id="swMotion"></button>
+    </div>
+    </div>
+    <div id="soundSettings" hidden>
+      <div class="toggle-row"><span>棋子与操作音效</span><button class="switch" id="swSound"></button></div>
+      <label class="volume-row">音量<input id="volume" type="range" min="0" max="100"><output id="volumeValue"></output></label>
+      <button class="mini-btn" id="testStone" data-icon="play">试听落子</button>
+      <div class="toggle-row"><span>环境声</span><button class="switch" id="swAmbient"></button></div>
+      <div class="seg-group" id="segAmbience">
+        <button class="seg-btn" data-icon="leaf" data-val="wind">松间微风</button>
+        <button class="seg-btn" data-icon="rain" data-val="rain">檐下细雨</button>
+      </div>
+      <label class="volume-row">音量<input id="ambientVolume" type="range" min="0" max="100"><output id="ambientVolumeValue"></output></label>
+      <div class="toggle-row"><span>落子振动</span><button class="switch" id="swHaptics"></button></div>
+      <p class="meta" id="vibrationNote">触感由设备和浏览器支持情况决定。</p>
+    </div>
   </div>
 </div>
 
@@ -307,6 +360,11 @@
       <div class="stat-box"><div class="stat-val" id="rvWhiteScore">0</div><div class="stat-lbl">白棋含贴目</div></div>
       <div class="stat-box"><div class="stat-val" id="rvMoves">0</div><div class="stat-lbl">总手数</div></div>
     </div>
+    <section id="scoring" hidden>
+      <p class="meta">点死子标记整块棋，分数会随之更新。再点可取消，原棋谱保持不变。</p>
+      <div class="board-stage"><canvas id="scoreCanvas" aria-label="标记死子"></canvas></div>
+      <div class="row"><span class="meta" id="scoreCount" role="status"></span><button id="scoreClear" class="text-btn">全部取消</button></div>
+    </section>
     <div style="font-size:12px;font-weight:700;color:var(--muted)">黑棋形势变化（估计值）</div>
     <div class="review-chart-wrap" id="reviewChartWrap"></div>
     <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">关键转折与复盘建议</div>
@@ -333,6 +391,9 @@
 
 <div class="toast" role="status" id="toast"></div>
 <script src="icons.js"></script>
+<script src="audio.js"></script>
+<script src="engine.js"></script>
+<script src="analysis.js"></script>
 <script src="puzzles.js"></script>
 <script src="lessons.js"></script>
 <script src="study.js"></script>
@@ -343,8 +404,9 @@
 
   /* ==================== CONSTANTS & STORAGE ==================== */
   const $ = id => document.getElementById(id);
-  const EMPTY = 0, BLACK = 1, WHITE = 2;
-  const COLS = 'ABCDEFGHJKLMNOPQRST'; // Standard Go omits I
+  const core = createGoCore();
+  const { GoEngine, EMPTY, BLACK, WHITE, COLS, coordStr, getStarPoints, evaluateMoveCandidate,
+    getTopRecommendations, buildTeachingExplanation } = core;
   const STORAGE_KEY = 'zengo_offline_v1';
 
   const THEMES = {
@@ -374,7 +436,7 @@
     moveNums: false,
     winrate: true,
     sound: true,
-    ambient: false,
+    ambient: false, volume: 72, ambientVolume: 38, ambience: 'wind', haptics: true, motion: true,
     teachMode: 'beginner'
   }, saved.prefs || {});
 
@@ -383,782 +445,19 @@
     solvedPuzzles: [],
     wrongPuzzles: [],
     doneLessons: [],
-    viewedPuzzles: []
+    viewedPuzzles: [],
+    favorites: []
   }, saved.progress || {});
 
   function persistAll() {
     safeSave({ prefs, progress: userProgress });
   }
 
-  /* ==================== WEB AUDIO SYNTHESIZER (REALISTIC WOOD & STONE) ==================== */
-  let audioCtx = null;
-  let ambientNode = null;
-  let ambientGain = null;
-
-  function ensureAudio() {
-    if (!audioCtx) {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (Ctx) audioCtx = new Ctx();
-    }
-    if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
-    }
+  const audio = createGoAudio(prefs);
+  for (const event of ['pointerdown', 'keydown']) {
+    document.addEventListener(event, () => audio.unlock(), {capture:true, passive:true});
   }
-
-  function playStoneSound(r = 4, c = 4, size = 9, isCapture = false) {
-    if (!prefs.sound) return;
-    ensureAudio();
-    if (!audioCtx) return;
-    const now = audioCtx.currentTime;
-
-    // Slight pitch nuance based on distance from center (center resonates deeper!)
-    const mid = (size - 1) / 2;
-    const dist = Math.hypot(r - mid, c - mid) / Math.max(1, mid);
-    const baseFreq = 660 + dist * 220 + (Math.random() - 0.5) * 45;
-
-    // 1. Crisp wooden impact transient (filtered noise burst)
-    const bufLen = Math.floor(audioCtx.sampleRate * 0.028);
-    const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < bufLen; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.22));
-    }
-    const noise = audioCtx.createBufferSource();
-    noise.buffer = buf;
-    const bp = audioCtx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(baseFreq * 2.2, now);
-    bp.Q.setValueAtTime(2.6, now);
-    const nGain = audioCtx.createGain();
-    nGain.gain.setValueAtTime(0.45, now);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-    noise.connect(bp).connect(nGain).connect(audioCtx.destination);
-    noise.start(now);
-
-    // 2. Kaya wood body resonance
-    const osc = audioCtx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.42, now + 0.055);
-    const oGain = audioCtx.createGain();
-    oGain.gain.setValueAtTime(0.28, now);
-    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-    osc.connect(oGain).connect(audioCtx.destination);
-    osc.start(now);
-    osc.stop(now + 0.065);
-
-    // 3. Subtle clatter if stones captured into bowl
-    if (isCapture) {
-      [0.07, 0.12].forEach((delay, idx) => {
-        const cOsc = audioCtx.createOscillator();
-        cOsc.type = 'sine';
-        cOsc.frequency.setValueAtTime(1450 + idx * 240, now + delay);
-        cOsc.frequency.exponentialRampToValueAtTime(900, now + delay + 0.03);
-        const cGain = audioCtx.createGain();
-        cGain.gain.setValueAtTime(0.10, now + delay);
-        cGain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.035);
-        cOsc.connect(cGain).connect(audioCtx.destination);
-        cOsc.start(now + delay);
-        cOsc.stop(now + delay + 0.04);
-      });
-    }
-
-    if (navigator.vibrate) {
-      try { navigator.vibrate(isCapture ? [14, 24, 10] : 10); } catch {}
-    }
-  }
-
-  function toggleAmbientSound(enable) {
-    prefs.ambient = enable;
-    document.getElementById('btnAmbient').classList.toggle('active', enable);
-    persistAll();
-    if (!enable) {
-      if (ambientGain && audioCtx) {
-        ambientGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.2);
-      }
-      setTimeout(() => {
-        if (!prefs.ambient && ambientNode) {
-          try { ambientNode.stop(); } catch {}
-          ambientNode = null;
-        }
-      }, 400);
-      return;
-    }
-    ensureAudio();
-    if (!audioCtx) return;
-    if (ambientNode) return;
-    // Soft bamboo-wind pink-ish noise
-    const sec = 3;
-    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * sec, audioCtx.sampleRate);
-    const out = buf.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0;
-    for (let i = 0; i < out.length; i++) {
-      const white = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + white * 0.029;
-      b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.950 * b2 + white * 0.048;
-      out[i] = (b0 + b1 + b2) * 0.16;
-    }
-    const src = audioCtx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    const lp = audioCtx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 520;
-    ambientGain = audioCtx.createGain();
-    ambientGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-    ambientGain.gain.setTargetAtTime(0.09, audioCtx.currentTime, 0.6);
-    src.connect(lp).connect(ambientGain).connect(audioCtx.destination);
-    src.start();
-    ambientNode = src;
-  }
-
-  /* ==================== GO RULES ENGINE ==================== */
-  class GoEngine {
-    constructor(size = 9) {
-      this.size = size;
-      this.reset(size);
-    }
-    reset(size = this.size) {
-      this.size = size;
-      this.board = Array.from({ length: size }, () => new Uint8Array(size));
-      this.turn = BLACK;
-      this.captures = { [BLACK]: 0, [WHITE]: 0 };
-      this.ko = null; // {r, c} forbidden immediate recapture
-      this.lastMove = null;
-      this.passes = 0;
-      this.over = false;
-    }
-    clone() {
-      const g = new GoEngine(this.size);
-      g.board = this.board.map(row => new Uint8Array(row));
-      g.turn = this.turn;
-      g.captures = { [BLACK]: this.captures[BLACK], [WHITE]: this.captures[WHITE] };
-      g.ko = this.ko ? { ...this.ko } : null;
-      g.lastMove = this.lastMove ? { ...this.lastMove } : null;
-      g.passes = this.passes;
-      g.over = this.over;
-      return g;
-    }
-    inBounds(r, c) {
-      return Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < this.size && c >= 0 && c < this.size;
-    }
-    neighbors(r, c) {
-      const res = [];
-      if (r > 0) res.push([r - 1, c]);
-      if (r < this.size - 1) res.push([r + 1, c]);
-      if (c > 0) res.push([r, c - 1]);
-      if (c < this.size - 1) res.push([r, c + 1]);
-      return res;
-    }
-    getGroup(r, c, board = this.board) {
-      const color = board[r][c];
-      if (color === EMPTY) return { stones: [], liberties: new Set() };
-      const visited = new Set();
-      const stones = [];
-      const liberties = new Set();
-      const stack = [[r, c]];
-      visited.add(r * 32 + c);
-      while (stack.length) {
-        const [cr, cc] = stack.pop();
-        stones.push([cr, cc]);
-        for (const [nr, nc] of this.neighbors(cr, cc)) {
-          const v = board[nr][nc];
-          const key = nr * 32 + nc;
-          if (v === EMPTY) liberties.add(key);
-          else if (v === color && !visited.has(key)) {
-            visited.add(key);
-            stack.push([nr, nc]);
-          }
-        }
-      }
-      return { stones, liberties };
-    }
-    // A cache is shared only while ranking moves on the same unchanged board.
-    // The same chain can touch a point from several sides. Count it just once.
-    analyzeMove(r, c, color = this.turn, groups = new Map()) {
-      if (this.over) return { ok: false, reason: '对局已结束。可以悔棋或开始新局。' };
-      if (!this.inBounds(r, c)) return { ok: false, reason: '请点棋盘内的交叉点。' };
-      if (this.board[r][c] !== EMPTY) return { ok: false, reason: '这里已有棋子，请点空的交叉点。' };
-      if (this.ko && color === this.turn && this.ko.r === r && this.ko.c === c) {
-        return { ok: false, reason: '这里是劫。刚被吃掉的子不能马上吃回来，请先下在别处。' };
-      }
-      const friendly = new Set(), enemy = new Set(), liberties = new Set();
-      for (const [nr, nc] of this.neighbors(r, c)) {
-        const key = nr * 32 + nc;
-        const stone = this.board[nr][nc];
-        if (stone === EMPTY) { liberties.add(key); continue; }
-        let group = groups.get(key);
-        if (!group) {
-          group = this.getGroup(nr, nc);
-          for (const [sr, sc] of group.stones) groups.set(sr * 32 + sc, group);
-        }
-        (stone === color ? friendly : enemy).add(group);
-      }
-      let selfSize = 1;
-      for (const group of friendly) {
-        selfSize += group.stones.length;
-        for (const key of group.liberties) liberties.add(key);
-      }
-      const point = r * 32 + c;
-      liberties.delete(point);
-
-      // Captured stones become liberties only where they touch the joined chain.
-      const captured = [];
-      for (const group of enemy) {
-        if (group.liberties.size !== 1) continue;
-        for (const [sr, sc] of group.stones) {
-          captured.push([sr, sc]);
-          for (const [nr, nc] of this.neighbors(sr, sc)) {
-            const key = nr * 32 + nc;
-            if (key === point || friendly.has(groups.get(key))) {
-              liberties.add(sr * 32 + sc);
-              break;
-            }
-          }
-        }
-      }
-      if (!liberties.size) return { ok: false, reason: '下在这里，自己没气，也吃不到对方的子。换个点试试。' };
-      const ko = captured.length === 1 && selfSize === 1 && liberties.size === 1
-        ? { r: captured[0][0], c: captured[0][1] } : null;
-      return { ok: true, friendly, enemy, captured, liberties, selfSize, ko };
-    }
-    isLegal(r, c, color = this.turn) {
-      const move = this.analyzeMove(r, c, color);
-      if (!move.ok) return move;
-      return { ok: true, captured: move.captured.length, selfLiberties: move.liberties.size };
-    }
-    play(r, c, color = this.turn) {
-      const move = this.analyzeMove(r, c, color);
-      if (!move.ok) return move;
-      this.board[r][c] = color;
-      for (const [sr, sc] of move.captured) this.board[sr][sc] = EMPTY;
-      this.captures[color] += move.captured.length;
-      this.ko = move.ko;
-      this.lastMove = { r, c, color };
-      this.turn = color === BLACK ? WHITE : BLACK;
-      this.passes = 0;
-      return { ok: true, captured: move.captured };
-    }
-    pass() {
-      if (this.over) return { ok: false, over: true, reason: '双方都已停一手，对局结束。' };
-      const color = this.turn;
-      this.ko = null;
-      this.lastMove = { pass: true, color };
-      this.turn = color === BLACK ? WHITE : BLACK;
-      this.passes++;
-      if (this.passes >= 2) this.over = true;
-      return { ok: true, over: this.over };
-    }
-    estimateTerritory(final = this.over) {
-      // Count stones and surrounded points. While playing, shade nearby open
-      // points by influence; after two passes, shared space is neutral.
-      const n = this.size;
-      const map = Array.from({ length: n }, () => new Int8Array(n)); // 1=B, -1=W, 0=neutral
-      const visited = Array.from({ length: n }, () => new Uint8Array(n));
-      let bArea = 0, wArea = 0;
-
-      for (let r = 0; r < n; r++) {
-        for (let c = 0; c < n; c++) {
-          if (this.board[r][c] === BLACK) { bArea++; map[r][c] = 1; }
-          else if (this.board[r][c] === WHITE) { wArea++; map[r][c] = -1; }
-        }
-      }
-      const stoneCount = bArea + wArea;
-      const bothColors = bArea > 0 && wArea > 0;
-      for (let r = 0; r < n; r++) {
-        for (let c = 0; c < n; c++) {
-          if (this.board[r][c] === EMPTY && !visited[r][c]) {
-            const region = [];
-            let touchB = false, touchW = false;
-            const q = [[r, c]];
-            visited[r][c] = 1;
-            while (q.length) {
-              const [cr, cc] = q.pop();
-              region.push([cr, cc]);
-              for (const [nr, nc] of this.neighbors(cr, cc)) {
-                const v = this.board[nr][nc];
-                if (v === BLACK) touchB = true;
-                else if (v === WHITE) touchW = true;
-                else if (!visited[nr][nc]) { visited[nr][nc] = 1; q.push([nr, nc]); }
-              }
-            }
-            // One opening stone touches every empty point via a flood fill.
-            // Do not award that player the entire board during play.
-            const enclosed = final || bothColors || region.length < n * n / 2;
-            if (enclosed && touchB && !touchW) {
-              bArea += region.length;
-              for (const [rr, cc] of region) map[rr][cc] = 1;
-            } else if (enclosed && touchW && !touchB) {
-              wArea += region.length;
-              for (const [rr, cc] of region) map[rr][cc] = -1;
-            } else if (!final && stoneCount) {
-              for (const [rr, cc] of region) {
-                let inf = 0;
-                for (let sr = Math.max(0, rr - 4); sr <= Math.min(n - 1, rr + 4); sr++) {
-                  const radius = 4 - Math.abs(sr - rr);
-                  for (let sc = Math.max(0, cc - radius); sc <= Math.min(n - 1, cc + radius); sc++) {
-                    const sv = this.board[sr][sc];
-                    if (sv === EMPTY) continue;
-                    const d = Math.abs(sr - rr) + Math.abs(sc - cc);
-                    inf += (sv === BLACK ? 1 : -1) / (d * d + 0.5);
-                  }
-                }
-                if (inf > 0.35) { map[rr][cc] = 1; bArea += 0.65; }
-                else if (inf < -0.35) { map[rr][cc] = -1; wArea += 0.65; }
-              }
-            }
-          }
-        }
-      }
-      const komi = n === 9 ? 5.5 : 7.5;
-      const diff = bArea - (wArea + komi);
-      // This meter is a rough visual aid. Keep early fluctuations small.
-      const confidence = final ? 1 : Math.min(1, stoneCount / (n * 2));
-      const winRateB = Math.round(50 + Math.tanh(diff / (n === 9 ? 10 : 18)) * 47 * confidence);
-      return { map, bScore: +(bArea.toFixed(1)), wScore: +((wArea + komi).toFixed(1)), diff: +(diff.toFixed(1)), winRateB, komi };
-    }
-  }
-
-  function coordStr(r, c, size) {
-    return COLS[c] + (size - r);
-  }
-
-  function getStarPoints(size) {
-    if (size === 9) return [[2,2],[2,6],[4,4],[6,2],[6,6]];
-    if (size === 13) return [[3,3],[3,9],[6,6],[9,3],[9,9]];
-    return [[3,3],[3,9],[3,15],[9,3],[9,9],[9,15],[15,3],[15,9],[15,15]];
-  }
-
-  /* ==================== AI ENGINE & TACTICAL TEACHING CLASSIFIER ==================== */
-  function isTrueEye(engine, r, c, color) {
-    for (const [nr, nc] of engine.neighbors(r, c)) {
-      if (engine.board[nr][nc] !== color) return false;
-    }
-    const diags = [[r-1,c-1],[r-1,c+1],[r+1,c-1],[r+1,c+1]].filter(([dr,dc]) => engine.inBounds(dr,dc));
-    const opp = color === BLACK ? WHITE : BLACK;
-    let oppDiag = 0;
-    for (const [dr, dc] of diags) {
-      if (engine.board[dr][dc] === opp) oppDiag++;
-    }
-    return diags.length < 4 ? oppDiag === 0 : oppDiag <= 1;
-  }
-
-  // Compare the still-open corners without treating a center or side star
-  // as a corner. Also used to vary the opening lesson as play develops.
-  function emptyCorners(engine) {
-    const n = engine.size;
-    const offset = n === 9 ? 2 : 3;
-    return getStarPoints(n).filter(([r, c]) => {
-      if (r === (n - 1) / 2 || c === (n - 1) / 2) return false;
-      for (let i = 0; i <= offset; i++) {
-        for (let j = 0; j <= offset; j++) {
-          if (engine.board[r === offset ? i : n - 1 - i][c === offset ? j : n - 1 - j]) return false;
-        }
-      }
-      return true;
-    });
-  }
-
-  // Recognize the vital point of a straight/bent three only when one
-  // connected chain surrounds the entire shape and has no outside liberties.
-  function threePointEye(engine, r, c) {
-    const ends = [], walls = [];
-    for (const [i, j] of engine.neighbors(r, c)) {
-      if (engine.board[i][j]) walls.push([i,j]);
-      else ends.push([i,j]);
-    }
-    if (ends.length !== 2) return null;
-    const expectedLiberties = walls.length ? 3 : 2;
-    for (const [a,b] of ends) {
-      for (const [i,j] of engine.neighbors(a,b)) {
-        if (i === r && j === c) continue;
-        if (!engine.board[i][j]) return null;
-        walls.push([i,j]);
-      }
-    }
-    const [i,j] = walls[0];
-    const owner = engine.board[i][j];
-    if (walls.some(([a,b]) => engine.board[a][b] !== owner)) return null;
-    const chain = engine.getGroup(i,j);
-    if (chain.liberties.size !== expectedLiberties) return null;
-    const connected = new Set(chain.stones.map(([a,b]) => a * 32 + b));
-    if (walls.some(([a,b]) => !connected.has(a * 32 + b))) return null;
-    const straight = ends[0][0] === ends[1][0] || ends[0][1] === ends[1][1];
-    return { owner, ends, name: straight ? '直三' : '曲三' };
-  }
-
-  function evaluateMoveCandidate(engine, r, c, color = engine.turn, groups) {
-    const move = engine.analyzeMove(r, c, color, groups);
-    if (!move.ok) return null;
-    const n = engine.size;
-    const opp = color === BLACK ? WHITE : BLACK;
-    const { friendly, enemy, captured, liberties, selfSize, ko } = move;
-    const selfLibs = liberties.size;
-    const capturesCount = captured.length;
-    const tags = [];
-    let score = 0;
-
-    // Adjacent chains can share their last liberty. A double atari requires
-    // two different exits; removing a chain is not a cut.
-    let saved = 0, previousLibs = 0, enemyLibs = Infinity, enemyChains = 0;
-    const threats = new Map();
-    let weakGroup, weakNeighbor;
-    for (const group of friendly) {
-      if (group.liberties.size === 1) saved += group.stones.length;
-      previousLibs = group.liberties.size;
-    }
-    for (const group of enemy) {
-      if (group.liberties.size === 1) continue;
-      enemyChains++;
-      if (group.liberties.size - 1 < enemyLibs) {
-        enemyLibs = group.liberties.size - 1;
-        weakGroup = group;
-      }
-      if (group.liberties.size === 2) {
-        for (const liberty of group.liberties) {
-          if (liberty !== r * 32 + c) threats.set(liberty, (threats.get(liberty) || 0) + group.stones.length);
-        }
-      }
-    }
-    const atari = [...threats].sort((a, b) => b[1] - a[1]);
-    if (capturesCount) {
-      score += 48 + capturesCount * 29;
-      tags.push('capture');
-      if (ko) tags.push('ko');
-    }
-    if (saved && selfLibs >= 2) {
-      score += 47 + saved * 25;
-      tags.push('save_atari');
-    }
-    if (selfLibs === 1 && !ko) {
-      score -= 55 + selfSize * 26;
-      tags.push('self_atari');
-    }
-    if (atari.length && selfLibs >= 2) {
-      score += 31 + 10 * Math.min(6, atari[0][1]);
-      if (atari.length > 1) score += 26;
-      tags.push('atari');
-    }
-    if (friendly.size >= 2) {
-      score += enemyChains ? 20 : 9;
-      tags.push('connect');
-    }
-    if (enemyChains >= 2 && selfLibs >= 2) {
-      // A cached chain can be traversed from a different end. Use the same
-      // contact point for the preview and the explanation after playing.
-      weakNeighbor = weakGroup.stones.reduce((key,[i,j]) =>
-        Math.abs(i-r) + Math.abs(j-c) === 1 ? Math.min(key,i*32+j) : key, Infinity);
-      score += 18;
-      tags.push('cut');
-    }
-    if (friendly.size === 1 && isTrueEye(engine, r, c, color)) {
-      score -= 120;
-      tags.push('fill_eye');
-    }
-    const eye = selfLibs === 2 && !capturesCount ? threePointEye(engine, r, c) : null;
-    if (eye) {
-      tags.push(eye.owner === color ? 'make_eyes' : 'break_eyes');
-      score += 120;
-    }
-
-    const board = engine.board;
-    const edgeR = Math.min(r, n - 1 - r);
-    const edgeC = Math.min(c, n - 1 - c);
-    const line = Math.min(edgeR, edgeC) + 1;
-    const star = getStarPoints(n).some(([sr, sc]) => sr === r && sc === c);
-    const corner = edgeR <= 3 && edgeC <= 3;
-    let local = 0, diagonalFriend = false, diagonalEnemy = false;
-    let triangle = false, jump = false, tigerPoint = null;
-    for (let i = Math.max(0, r - 2); i <= Math.min(n - 1, r + 2); i++) {
-      for (let j = Math.max(0, c - 2); j <= Math.min(n - 1, c + 2); j++) {
-        if (board[i][j] !== EMPTY) local++;
-        if (Math.abs(i - r) !== 1 || Math.abs(j - c) !== 1) continue;
-        if (board[i][j] === color) diagonalFriend = true;
-        if (board[i][j] === opp) diagonalEnemy = true;
-        // A 2x2 square containing three friendly stones and one empty point.
-        const square = [board[i][j], board[i][c], board[r][j]];
-        if (square.includes(EMPTY) && square.filter(v => v === color).length === 2) triangle = true;
-      }
-    }
-    for (const [i, j] of engine.neighbors(r, c)) {
-      if (board[i][j] !== EMPTY) continue;
-      const farR = i * 2 - r, farC = j * 2 - c;
-      if (engine.inBounds(farR, farC) && board[farR][farC] === color) jump = true;
-      if (!diagonalFriend && !jump) continue;
-      const around = engine.neighbors(i, j);
-      if (around.length === 4 && around.filter(([a,b]) => board[a][b] === color).length === 2 &&
-          !around.some(([a,b]) => board[a][b] === opp)) {
-        tigerPoint = i * 32 + j;
-      }
-    }
-
-    if (enemyChains && selfLibs >= 2) {
-      score += enemyLibs === 2 ? 14 : 6;
-      tags.push('press');
-    } else if (friendly.size === 1 && !capturesCount) {
-      score += Math.min(6, (selfLibs - previousLibs) * 3);
-      tags.push('extend');
-    }
-    if (triangle && friendly.size === 1 && !enemy.size && !saved) {
-      score -= 9;
-      tags.push('empty_tri');
-    }
-    if (tigerPoint !== null && selfLibs >= 3 && !enemy.size) {
-      score += 9;
-      tags.push('tiger');
-    }
-    let openCorners = [], freshCorner = false;
-    if (!friendly.size && !enemy.size) {
-      // An untouched corner is worth more than the center star in the opening.
-      if (corner && line >= 3 && !local) {
-        for (const [i, j] of emptyCorners(engine)) {
-          if ((i < n / 2) === (r < n / 2) && (j < n / 2) === (c < n / 2)) freshCorner = true;
-          else openCorners.push([i, j]);
-        }
-      }
-      if (!local && star && (!corner || freshCorner)) {
-        score += corner ? 28 : line === 4 ? 17 : 10;
-        tags.push('star');
-      } else if (freshCorner) {
-        score += 21;
-        tags.push('corner');
-      } else if (n >= 13 && edgeR === 2 && edgeC === 2 &&
-                 board[r < n / 2 ? 3 : n - 4][c < n / 2 ? 3 : n - 4] === opp) {
-        score += 17;
-        tags.push('invasion');
-      } else if (diagonalEnemy) {
-        score += 8;
-        tags.push('approach');
-      } else if (diagonalFriend) {
-        score += 7;
-        tags.push('diagonal');
-      } else if (jump) {
-        score += 10;
-        tags.push('jump');
-      } else if (line === 1) {
-        tags.push('first_line');
-      } else if (line === 2) {
-        tags.push('second_line');
-      } else if (line <= 4) {
-        score += 12 - Math.min(8, local * 2);
-        tags.push('side');
-      } else {
-        score += local ? 6 : 3;
-        tags.push('center');
-      }
-      // In open space, avoid early jumps onto the very edge of the board.
-      if (line === 1) score -= local > 2 ? 4 : 15;
-      if (line === 2 && local <= 1) score -= 4;
-    }
-    return {
-      r, c, score, tags, selfLibs, selfSize, capturesCount, saved, atari, enemyLibs, openCorners, eye,
-      friendlyChains: friendly.size, previousLibs, line, corner, tigerPoint, weakNeighbor, enemyChains,
-      lastLiberty: selfLibs === 1 ? liberties.values().next().value : null
-    };
-  }
-
-  function getTopRecommendations(engine, color, count = 3) {
-    const candidates = [], groups = new Map();
-    for (let r = 0; r < engine.size; r++) {
-      for (let c = 0; c < engine.size; c++) {
-        if (engine.board[r][c] !== EMPTY) continue;
-        const move = evaluateMoveCandidate(engine, r, c, color, groups);
-        if (move && move.score >= -25) candidates.push(move);
-      }
-    }
-    candidates.sort((a, b) => b.score - a.score);
-    return candidates.slice(0, count);
-  }
-
-  function chooseAIMove(engine, diffLevel = 2) {
-    let top = getTopRecommendations(engine, engine.turn, 6);
-    if (engine.passes) {
-      // When the opponent passes, do not prolong a settled game merely by
-      // filling already surrounded points. Captures and rescues still matter.
-      const { map, bScore, wScore, komi } = engine.estimateTerritory(true);
-      if (bScore && wScore > komi) {
-        top = top.filter(m => !map[m.r][m.c] || m.eye || m.tags.includes('save_atari') || m.capturesCount || m.atari.length);
-      }
-    }
-    if (!top.length || (engine.passes && top[0].score < 0)) return { pass: true };
-
-    // Vary play among comparable candidates. Do not randomize away a clear
-    // tactical rescue or capture just because the board still has open areas.
-    if (diffLevel <= 3) {
-      const spread = [0, 48, 25, 12][diffLevel];
-      const pool = top.slice(0, [0, 6, 3, 2][diffLevel]).filter(m => top[0].score - m.score <= spread);
-      if (diffLevel === 3 && Math.random() < 0.44) return top[0];
-      return pool[Math.floor(Math.random() * pool.length)] || top[0];
-    }
-    const checkCount = diffLevel >= 5 ? 6 : 4;
-    let best = top[0], bestNet = -Infinity;
-    for (const candidate of top.slice(0, checkCount)) {
-      const sim = engine.clone();
-      sim.play(candidate.r, candidate.c);
-      const [reply] = getTopRecommendations(sim, sim.turn, 1);
-      const net = candidate.score - (reply ? Math.max(0, reply.score) : 0) * (diffLevel >= 5 ? 0.55 : 0.35);
-      if (net > bestNet) { bestNet = net; best = candidate; }
-    }
-    return best;
-  }
-
-  function buildTeachingExplanation(ev, color, size, mode = 'beginner', preview = false) {
-    if (!ev || mode === 'silent') return null;
-    const who = color === BLACK ? '黑棋' : '白棋';
-    const other = color === BLACK ? '白棋' : '黑棋';
-    const pos = coordStr(ev.r, ev.c, size);
-    const point = key => coordStr(Math.floor(key / 32), key % 32, size);
-    const has = tag => ev.tags.includes(tag);
-    const action = preview ? `${who}下在这里，可以` : who;
-    const risk = preview ? `${who}下在这里，会` : who;
-    const explain = (tag, plain, advanced, level = 'good') => ({
-      tag: `${pos} · ${tag}`, level, text: mode === 'advanced' ? advanced : plain
-    });
-    const libs = ev.selfLibs;
-    if (has('ko')) {
-      const at = point(ev.lastLiberty);
-      return explain('打劫',
-        `${action}吃掉一子。${other}不能马上在 ${at} 吃回来，要先下在别处。`,
-        `${action}提劫。${other}须先在别处找劫材，若对方应劫，才可在 ${at} 回提。`);
-    }
-    if (has('self_atari')) {
-      const at = point(ev.lastLiberty);
-      const intro = ev.capturesCount ? `${action}吃掉 ${ev.capturesCount} 子，但自己也` : risk;
-      return explain('只剩一口气',
-        `${intro}只剩一口气。${other}下一手就能在 ${at} 吃掉这 ${ev.selfSize} 子。`,
-        `${risk}自紧至一气。${other}可在 ${at} 提掉 ${ev.selfSize} 子，先算清弃子能否换来好处。`, 'warn');
-    }
-    if (has('capture')) {
-      return explain('提子',
-        `${action}堵住最后一口气，吃掉 ${ev.capturesCount} 子。再数一数，刚下的这块棋有 ${libs} 口气。`,
-        `${action}提掉 ${ev.capturesCount} 子，本块还剩 ${libs} 气。${libs === 2 ? '留意对方再打吃。' : '再看附近有无断点需要补。'}`);
-    }
-    if (has('save_atari')) {
-      return explain('救棋',
-        `${action}救出只剩一口气的 ${ev.saved} 子。连起来后共有 ${libs} 口气，对方暂时吃不掉。`,
-        `${action}${has('connect') ? '接回' : '长出'}被打吃的 ${ev.saved} 子，增至 ${libs} 气。${libs === 2 ? '再算对方能否连续打吃。' : '可转看别处的急所。'}`);
-    }
-    if (has('atari')) {
-      const [[key, count], second] = ev.atari;
-      const at = point(key);
-      if (second) {
-        const next = point(second[0]);
-        return explain('双打吃',
-          `${action}让对方两处棋都只剩一口气。看看 ${at} 和 ${next}，对方能同时救两边吗？`,
-          `${action}双打吃，${at} 和 ${next} 都可提。先看对方能否反打或接回。`);
-      }
-      return explain('打吃',
-        `${action}让对方 ${count} 子只剩一口气，这叫“打吃”。看看${other}能不能从 ${at} 逃出去。`,
-        `${action}打吃 ${count} 子，最后一气在 ${at}。接着算对方长出或反打的变化。`);
-    }
-    if (ev.eye) {
-      const { name, ends } = ev.eye;
-      const [a,b] = ends.map(([r,c]) => coordStr(r,c,size));
-      const where = name === '直三' ? '中间' : '拐角';
-      if (has('make_eyes')) return explain(name + '做活',
-        `${action}把三个空点隔开。${a} 和 ${b} 各是一只眼，${other}不能直接下进去。`,
-        `${action}占住${name}的${where}，在 ${a} 和 ${b} 做出两只真眼。`);
-      return explain(name + '破眼',
-        `${action}抢占三个空点的${where}。${other}没法再从这里把空地分成两只眼。`,
-        `${action}点入${name}的${where}。${other}没有外气，若从 ${a} 或 ${b} 紧气，自己也只剩一气。`);
-    }
-    if (has('fill_eye')) {
-      return explain('填眼',
-        `${risk}填掉自己围住的空点。这样的空点可以做“眼”，通常要留着保护这块棋。`,
-        `${risk}自填眼位，缩小眼形。除非有对杀等具体需要，先考虑别处。`, 'warn');
-    }
-    if (has('cut')) {
-      const nearby = point(ev.weakNeighbor);
-      if (has('connect')) return explain('连接与分断',
-        `${action}把自己的 ${ev.friendlyChains} 块棋接起来，也挡住了${other}的连接。连好后共有 ${libs} 口气。`,
-        `${action}连络己方，同时分断对方。${nearby} 一带的${other}还剩 ${ev.enemyLibs} 气。`);
-      if (libs === 2) return explain('分断',
-        `${action}挡住${other}的连接，但自己这块也只有两口气。点一下刚下的棋子，找找能往哪里走。`,
-        `${action}切断${other}，断子仅剩两气。先算对方能否反打，再考虑进攻。`, 'amber');
-      return explain('分断',
-        `${action}隔开对方的 ${ev.enemyChains} 块棋。${nearby} 这块还剩 ${ev.enemyLibs} 口气，${ev.enemyLibs === 2 ? '再堵一口就能打吃。' : '看看它能不能从别处连回来。'}`,
-        `${action}抢占断点，断子有 ${libs} 气。比较攻击 ${nearby} 一带与补强自身的价值。`);
-    }
-    if (has('connect')) {
-      return explain('连接',
-        `${action}把 ${ev.friendlyChains} 块棋连在一起。它们现在共用 ${libs} 口气，相同的空点只算一次。`,
-        `${action}补断，${ev.friendlyChains} 块棋连成一块，共 ${libs} 气。${libs === 2 ? '仍要防对方紧气。' : '再看有无其他断点。'}`);
-    }
-    if (has('empty_tri')) {
-      return explain('空三角',
-        `${risk}挤在一个小方格的三个角上。试着往外走一格，比较哪种走法的气更多。`,
-        `${risk}形成空三角，本块有 ${libs} 气。若无紧迫战斗，可比较向外伸展的效率。`, 'amber');
-    }
-    if (has('press')) {
-      return explain('贴近对方',
-        `${action}紧贴${other}，堵住它一口气。${who}这块还有 ${libs} 口气，对方相邻的棋还剩 ${ev.enemyLibs} 口气。`,
-        `${action}贴身紧气。己方 ${libs} 气，对方 ${ev.enemyLibs} 气，留意接下来谁能先打吃。`);
-    }
-    if (has('tiger')) {
-      const at = point(ev.tigerPoint);
-      return explain('虎口',
-        `${action}从三面围住 ${at}，这叫“虎口”。如果对方钻进来，先看它还能往哪里走。`,
-        `${action}在 ${at} 围成虎口。看对方能否先打吃，利用虎口附近的断点。`);
-    }
-    if (has('extend')) {
-      const gain = libs - ev.previousLibs;
-      if (gain > 0) return explain('长气',
-        `${action}紧挨着自己的棋往外走。这块棋从 ${ev.previousLibs} 口气变成 ${libs} 口气，多了 ${gain} 口。`,
-        `${action}长出，增加 ${gain} 气。现在这 ${ev.selfSize} 子共有 ${libs} 气。`);
-      return explain('紧挨着下',
-        `${who}原来有 ${ev.previousLibs} 口气，下在这里后有 ${libs} 口。看看往更开阔的地方走，能不能多几口气。`,
-        `${who}此处长出不增气，本块 ${libs} 气。可对比跳出或抢占其他要点。`, 'amber');
-    }
-    if (has('invasion')) {
-      return explain('点三三',
-        `${action}钻进对方的角里。从两条边数过来都是第三路，接着看对方从哪边挡。`,
-        `${action}点入三三，争取角地。对方挡住一侧时，考虑从另一侧爬出。`);
-    }
-    if (has('star') && ev.line > 4) {
-      return explain('天元',
-        `${action}占住棋盘正中央，叫“天元”。这里能向四面走，围地却比角上更费子。`,
-        `${action}占天元，便于接应四周。若角部尚空，可比较占角与中腹的价值。`);
-    }
-    if ((has('star') && ev.corner) || has('corner')) {
-      const where = (ev.r < size / 2 ? '上' : '下');
-      const name = (ev.c < size / 2 ? '左' : '右') + where + '角';
-      const free = ev.openCorners.map(([r, c]) => coordStr(r, c, size));
-      let next = '借两条边围地更省子。也可以看看另外三个角。';
-      if (free.length === 2) next = `另两个角还空着，比较一下 ${free[0]} 和 ${free[1]} 附近的下法。`;
-      if (free.length === 1) next = `还剩一个空角，看看 ${free[0]} 附近，能不能先占住那里？`;
-      if (!free.length) next = '四个角都有棋了。看看哪条边最空，试着沿边展开。';
-      return explain(has('star') ? '角上星位' : '占角',
-        `${action}占住${name}。${next}`,
-        `${action}占据${name}${has('star') ? '星位' : '要点'}，${ev.line === 3 ? '偏重实地' : '兼顾两翼发展'}。${free.length ? '再比较守角和抢空角。' : '接着比较守角和拆边。'}`);
-    }
-    if (has('first_line') || has('second_line')) {
-      const edgeName = has('first_line') ? '第一路' : '第二路';
-      return explain(edgeName,
-        `${who}选的点在${edgeName}，很靠边。如果附近没有棋要救，试试往里一两格，能围到更多地方。`,
-        `${who}选在${edgeName}。若无死活或收官需要，布局时可优先比较三、四路。`, 'amber');
-    }
-    if (has('approach')) {
-      return explain('斜向靠近',
-        `${action}从斜角靠近对方。斜着挨在一起不会堵住气，要走到上下左右才行。`,
-        `${action}从斜角逼近，还未直接紧气。下一手比较贴身施压与向外展开。`);
-    }
-    if (has('diagonal') || has('jump')) {
-      const diagonal = has('diagonal');
-      return explain(diagonal ? '斜着走' : '隔一路跳',
-        `${action}${diagonal ? '斜着走一步' : '隔一个空点往外跳'}。两边还没连上，留意对方会不会从中间插进来。`,
-        `${action}${diagonal ? '小尖' : '单关跳'}，兼顾联络与出头。留意对方${diagonal ? '从两侧扳断' : '从中间冲断'}的机会。`);
-    }
-    if (has('side') || has('star')) {
-      const low = ev.line === 3;
-      return explain(low ? '第三路' : '第四路',
-        `${action}沿边展开。从边上往里数，第三路方便围地，第四路方便往中间发展。`,
-        `${action}在${low ? '三路争取边空' : '四路兼顾中腹'}。再看两侧哪边更值得扩张。`);
-    }
-    return explain('走向中间',
-      `${action}走到棋盘中间，这颗子有 ${libs} 口气。看看附近有没有自己的棋可以接应。`,
-      `${action}向中腹展开，单子有 ${libs} 气。留意周围的联络与分断。`);
-  }
+  audio.sync();
 
   /* ==================== REALISTIC CANVAS BOARD RENDERER ==================== */
   class GoBoardRenderer {
@@ -1212,6 +511,29 @@
       } else {
         $('toast').classList.remove('show');
       }
+    }
+    animateMove(r,c,color,captured) {
+      if (!prefs.motion || !this.canvas.animate || !this.canvas.clientWidth ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const {pad,cell} = this.getMetrics();
+      const animate = (row,col,removed) => {
+        const node = document.createElement('span');
+        node.className = removed ? 'stone ' + (color === BLACK ? 'white' : 'black') : 'impact';
+        const {dx,dy} = this.getJitter(row,col);
+        Object.assign(node.style,{
+          position:'absolute', pointerEvents:'none', width:cell*.93+'px', height:cell*.93+'px',
+          top:pad + (row-.465)*cell + dy + 'px', left:pad + (col-.465)*cell + dx + 'px'
+        });
+        this.canvas.parentElement.append(node);
+        const effect = node.animate(removed ? [
+          {transform:'scale(1)'}, {transform:'translateY(-20%) scale(.65)',opacity:0}
+        ] : [
+          {transform:'scale(.8)'}, {transform:'scale(1.45)',opacity:0}
+        ], {duration:removed ? 210 : 270,easing:'ease-out'});
+        effect.onfinish = effect.oncancel = () => node.remove();
+      };
+      animate(r,c,false);
+      for (const [y,x] of captured.slice(0,32)) animate(y,x,true);
     }
     getJitter(r, c) {
       if (!prefs.jitter) return { dx: 0, dy: 0 };
@@ -1387,6 +709,9 @@
           ctx.font = `700 ${Math.max(10, cell * 0.32)}px sans-serif`;
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(String(idx + 1), hx, hy + 0.5);
+          if (opts.selectedHint === idx) {
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+          }
           ctx.restore();
         });
       }
@@ -1405,7 +730,7 @@
       }
 
       // 9. Move Numbers or Last Move Indicator
-      if (opts.moveNumbers && prefs.moveNums) {
+      if (opts.moveNumbers && (prefs.moveNums || opts.variation)) {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = `700 ${Math.max(9, Math.min(13, cell * 0.34))}px sans-serif`;
         for (const key in opts.moveNumbers) {
@@ -1449,6 +774,20 @@
         ctx.restore();
       }
 
+      if (opts.dead) {
+        ctx.save();
+        ctx.lineWidth = Math.max(2,cell*.1);
+        ctx.strokeStyle = '#f3472a';
+        for (const key of opts.dead) {
+          const x = pad + key % 32 * cell, y = pad + (key >> 5) * cell;
+          const len = cell * .24;
+          ctx.beginPath();
+          ctx.moveTo(x-len,y-len); ctx.lineTo(x+len,y+len);
+          ctx.moveTo(x-len,y+len); ctx.lineTo(x+len,y-len);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       // 11. Optional Puzzle/Lesson Highlight Ring
       if (opts.highlight) {
         const hx = pad + opts.highlight.c * cell, hy = pad + opts.highlight.r * cell;
@@ -1549,6 +888,14 @@
 
   let showHints = false;
   let cachedHints = [];
+  // Positions are immutable. Undo and branch switches can reuse their
+  // analysis without copying it into local storage or keeping old games alive.
+  const readings = new WeakMap();
+  const snapshot = () => branches[activeBranchIdx][currentStep];
+  function evaluatedPoint(r,c) {
+    return readings.get(snapshot())?.find(m => m.r === r && m.c === c) ||
+      evaluateMoveCandidate(engine,r,c,engine.turn);
+  }
   let showTerritory = false;
   let pendingMove = null;
   let hoverPt = null;
@@ -1647,18 +994,39 @@
   let gameCounted = false;
 
   function clearSelection() {
+    if (loadingHints) cancelThinking();
+    variation = null;
+    selectedHint = 0;
     mainRenderer.group = null;
     pendingMove = hoverPt = null;
     showHints = false;
     cachedHints = [];
   }
 
+  function previewPoint(r,c) {
+    const previous = cachedHints.length ? {moves:cachedHints, index:selectedHint} : pendingMove?.previous;
+    clearSelection();
+    pendingMove = {r,c,previous};
+    syncPlayUI();
+  }
+
+  function cancelPreview() {
+    const previous = pendingMove?.previous;
+    clearSelection();
+    if (previous) {
+      showHints = true;
+      cachedHints = previous.moves;
+      selectedHint = previous.index;
+    }
+    syncPlayUI();
+  }
+
   function initNewGame() {
     window.scrollTo(0,0);
-    clearTimeout(aiTimer);
-    aiThinking = false;
+    cancelThinking();
     gameCounted = false;
     engine.reset(gameConfig.size);
+    mainRenderer.cursor = null;
     clearSelection();
     showTerritory = false;
     branches = [[makeSnapshot(engine,null,null,50)]];
@@ -1675,6 +1043,10 @@
 
   function drawBoard() {
     if (!mainCanvas.clientWidth) return;
+    if (variation) {
+      mainRenderer.render(variation.board,{moveNumbers:variation.moveNumbers,variation:true});
+      return;
+    }
     const moveNumbers = {};
     if (prefs.moveNums) {
       for (let i = 1; i <= currentStep; i++) {
@@ -1683,7 +1055,7 @@
       }
     }
     mainRenderer.render(engine, {
-      hints: cachedHints,
+      hints: cachedHints, selectedHint,
       territoryMap: showTerritory ? estimate.map : null,
       moveNumbers, pending: pendingMove, hover: hoverPt
     });
@@ -1692,12 +1064,16 @@
   // Fit the explanation above the phone's navigation while keeping the
   // entire board in reach. Never scroll away from a user reviewing history.
   function revealFeedback(target,canvas) {
-    if (window.innerWidth > 820 || !target.offsetWidth || document.querySelector('.modal-mask.show,.library.open')) return;
+    if (!target.offsetWidth || document.querySelector('.modal-mask.show,.library.open')) return;
     if (getComputedStyle(document.querySelector('.nav-tabs')).position !== 'fixed') return;
     const boardTop = canvas.getBoundingClientRect().top;
     const limit = document.querySelector('.nav-tabs').getBoundingClientRect().top - 10;
-    const distance = Math.min(boardTop - 7, target.getBoundingClientRect().bottom - limit);
-    if (distance > 0) window.scrollBy(0,Math.ceil(distance));
+    const overflow = target.getBoundingClientRect().bottom - limit;
+    if (overflow <= 0 || boardTop <= 7) return;
+    // Keep the controls in view without leaving half a toolbar on screen.
+    const header = document.querySelector('.topbar').getBoundingClientRect().bottom;
+    const distance = Math.min(boardTop - 7, Math.max(header,overflow));
+    window.scrollBy(0,Math.ceil(distance));
   }
 
   function teachLine(info, color) {
@@ -1710,10 +1086,101 @@
     return buildTeachingExplanation(ev, engine.turn, engine.size, prefs.teachMode === 'silent' ? 'beginner' : prefs.teachMode, true);
   }
 
+  // A trial line never touches a game snapshot or its branch index.
+  let selectedHint = 0, loadingHints = false, variation = null;
+  function setVariation(step) {
+    variation = null;
+    if (step) {
+      const pv = cachedHints[selectedHint].pv;
+      const board = engine.clone(), moveNumbers = {};
+      let info;
+      for (const [i,{r,c,color}] of pv.slice(0,step).entries()) {
+        const ev = i === 0 ? cachedHints[selectedHint] : evaluateMoveCandidate(board,r,c,color);
+        if (!ev || board.turn !== color || !board.play(r,c).ok) return;
+        moveNumbers[r + ',' + c] = i + 1;
+        if (i + 1 === step) {
+          info = buildTeachingExplanation(ev,color,board.size,
+            prefs.teachMode === 'advanced' ? 'advanced' : 'beginner');
+        }
+      }
+      variation = {board,moveNumbers,step,info,pv};
+    }
+    syncPlayUI();
+    revealFeedback($('teachContent'),mainCanvas);
+  }
+
+  function renderHints() {
+    if (loadingHints) return teachLine({tag:'正在比较着法…',text:'AI 在试算双方接下来的几手棋。'});
+    if (!cachedHints.length) return teachLine({tag:'可以考虑停一手',text:'暂时没有合适的推荐点。看看还有没有需要救的棋，再决定是否停手。'});
+    if (variation) {
+      const {pv,step,info} = variation;
+      const track = pv.map(({color,r,c},i) =>
+        '<button data-step="' + (i+1) + '" aria-pressed="' + (step === i+1) + '" aria-label="第 ' +
+        (i+1) + ' 手，' + (color === BLACK ? '黑' : '白') + coordStr(r,c,engine.size) +
+        '"><span class="stone ' + (color === BLACK ? 'black' : 'white') + '"></span>' + coordStr(r,c,engine.size) + '</button>').join('');
+      return '<div class="pv-track">' + track + '</div>' + teachLine(info,pv[step-1].color) +
+        '<p class="meta">这是一种可能的走法。结束预演后回到原局。</p>';
+    }
+    const ev = cachedHints[selectedHint];
+    const tabs = cachedHints.map(({r,c},i) =>
+      '<button data-candidate="' + i + '" aria-pressed="' + (i === selectedHint) +
+      '"><b>' + (i+1) + '</b>' + coordStr(r,c,engine.size) + '</button>').join('');
+    const trial = ev.pv?.length > 1 ? '<button id="playLine">' + goIcon('branch') + '预演后续</button>' : '';
+    return '<div class="hint-tabs">' + tabs + '</div>' + teachLine(preview(ev)) +
+      '<div class="tip-actions">' + trial + '<button class="primary" id="selectHint">' +
+      goIcon('target') + '选中 ' + coordStr(ev.r,ev.c,engine.size) + '</button></div>';
+  }
+  $('teachContent').onclick = e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.id === 'openDaily') {
+      document.querySelector('[data-view="tsumego"]').click();
+      if (!$('dailyStart').classList.contains('selected')) $('dailyStart').click();
+    }
+    if (btn.dataset.candidate !== undefined) {
+      selectedHint = Number(btn.dataset.candidate);
+      syncPlayUI();
+      $('teachContent').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+    }
+    if (btn.dataset.step) setVariation(Number(btn.dataset.step));
+    if (btn.id === 'playLine') setVariation(1);
+    if (btn.id === 'selectHint') {
+      const {r,c} = cachedHints[selectedHint];
+      previewPoint(r,c);
+      $('btnConfirmYes').focus({preventScroll:true});
+    }
+  };
+  $('exitLine').onclick = () => setVariation(0);
+  $('linePrev').onclick = () => setVariation(variation.step-1);
+  $('lineNext').onclick = () => setVariation(variation.step+1);
+  $('resumeEnd').onclick = () => seek(branches[activeBranchIdx].length-1);
+
+  // Pick one relevant exercise without interrupting the current match.
+  function lessonFor({move,teach}) {
+    if (move.pass) return 'l24';
+    const has = name => teach.tags.includes(name);
+    if (has('snapback')) return 'l18';
+    if (has('ko')) return 'l2';
+    if (has('self_atari')) return 'l10';
+    if (has('capture')) return teach.rescued ? 'l14' : 'l27';
+    if (has('save_atari')) return has('atari') ? 'l29' : 'l21';
+    if (has('atari')) return teach.atari.length > 1 ? 'l15' : 'l28';
+    if (teach.eye) return teach.eye.name === '曲三' ? 'l17' : 'l4';
+    if (has('fill_eye')) return 'l16';
+    if (has('cut') || has('connect')) return 'l5';
+    if (has('invasion')) return 'l7';
+    if (has('diagonal') || has('jump')) return 'l32';
+    if (has('side')) return 'l20';
+    if (has('corner') || teach.corner) return 'l3';
+    return null;
+  }
+
   function renderCoaching(br) {
     const area = $('teachContent');
     const mode = prefs.teachMode;
     const silent = mode === 'silent';
+    $('coachTitle').textContent = variation ? '变化预演' : showHints ? '比较落点' : showTerritory ? '形势解读' : '每手讲解';
+    $('learnMove').hidden = true;
     $('blunderBox').hidden = true;
     area.hidden = silent && !showHints && !showTerritory;
     if (area.hidden) return;
@@ -1722,21 +1189,20 @@
       content += teachLine({tag:'怎么看形势',text:'黑、白小方块是双方可能围住的地盘。没标记的空点还在争夺中。点一颗棋子，就能看到这块棋还有几口气。'});
     }
     if (showHints) {
-      content += cachedHints.length ? cachedHints.map((ev,i) => {
-        const info = preview(ev);
-        info.tag = (i+1) + '　' + info.tag;
-        return teachLine(info);
-      }).join('') : teachLine({tag:'可以考虑停一手',text:'暂时没有合适的推荐点。看看还有没有需要救的棋，再决定是否停手。'});
+      content += renderHints();
     } else if (pendingMove && !silent) {
-      content += teachLine(preview(evaluateMoveCandidate(engine,pendingMove.r,pendingMove.c,engine.turn)),engine.turn);
+      content += teachLine(preview(evaluatedPoint(pendingMove.r,pendingMove.c)),engine.turn);
+    } else if (!silent && !currentStep && isComputerTurn()) {
+      content += teachLine({tag:'你执白棋',text:'黑棋先下。等黑棋落子后，你可以试着占另一个空角。'});
     } else if (!silent && !currentStep) {
       const star = getStarPoints(engine.size)[0];
       const pos = coordStr(star[0],star[1],engine.size);
-      const action = prefs.confirmMove ? '点一下交叉点预览，再点一次确认。' : '点两条线的交叉点就能落子。';
+      const action = prefs.confirmMove && engine.size > 9 ? '在手机上按住棋盘，滑到想下的位置，松手后再确认。' : prefs.confirmMove ? '点一下交叉点预览，再点一次确认。' : '点两条线的交叉点就能落子。';
       content += teachLine(mode === 'advanced' ?
         {tag:'布局 · 先看四角',text:'可以从 ' + pos + ' 星位起手，兼顾角地和两翼。对方占角后，再比较抢空角和挂角。'} :
         {tag:'第一手，试试占角',text:'黑棋先下。角上有两条边帮你围地，用的棋子更少。' + action});
-      content += '<button class="text-btn" id="markOpening">' + goIcon('target') + '在棋盘上找 ' + pos + '</button>';
+      content += '<div class="start-links"><button id="markOpening">' + goIcon('target') +
+        '标出 ' + pos + '</button><button id="openDaily">' + goIcon('day') + '今日三题</button></div>';
     } else if (!silent) {
       const current = br[currentStep];
       // Keep the player's move visible when the quick AI reply arrives.
@@ -1749,6 +1215,14 @@
           text: over ? '双方都停了一手，对局结束。点“点目复盘”查看估计结果。' : '这一手放弃落子。另一方也停一手，棋局就结束了。'
         } : buildTeachingExplanation(teach,move.color,engine.size,mode);
         content += teachLine(info, move.color);
+      }
+      const lessonId = lessonFor(br[start]) || lessonFor(current);
+      const course = window.ZEN_LESSONS.find(l => l.id === lessonId);
+      if (course) {
+        const link = $('learnMove');
+        link.hidden = false;
+        link.innerHTML = goIcon('book') + '学一招 · ' + course.title + goIcon('next');
+        link.onclick = () => study.openLesson(lessonId);
       }
       const suggestion = br[start].alternative;
       if (suggestion && !engine.over) {
@@ -1763,8 +1237,15 @@
       }
     }
     area.innerHTML = content;
+    if (variation) {
+      const track = area.querySelector('.pv-track');
+      const button = track.querySelector('[aria-pressed=true]');
+      track.scrollLeft = button.offsetLeft - (track.clientWidth - button.clientWidth)/2;
+    }
     if ($('markOpening')) $('markOpening').onclick = () => {
       const [r,c] = getStarPoints(engine.size)[0];
+      clearSelection();
+      showTerritory = false;
       cachedHints = [evaluateMoveCandidate(engine,r,c,engine.turn)];
       showHints = true;
       syncPlayUI();
@@ -1778,18 +1259,31 @@
     const computer = isComputerTurn();
     const blocked = engine.over || computer;
     const color = engine.turn === BLACK ? '黑棋' : '白棋';
-    const title = engine.over ? '对局结束' : computer ? (inHistory ? '回看棋局' : 'AI 思考中') :
+    const title = variation ? '变化预演' : engine.over ? '对局结束' : computer ? (inHistory ? '回看棋局' : 'AI 思考中') :
       isAI ? '轮到你落子' : '轮到' + color;
     $('nameBlack').textContent = '黑棋' + (isAI ? gameConfig.playerColor === BLACK ? ' · 你' : ' · AI' : '');
     $('nameWhite').textContent = '白棋' + (isAI ? gameConfig.playerColor === WHITE ? ' · 你' : ' · AI' : '');
-    $('capBlack').textContent = engine.captures[BLACK];
-    $('capWhite').textContent = engine.captures[WHITE];
+    $('capBlack').textContent = (variation?.board || engine).captures[BLACK];
+    $('capWhite').textContent = (variation?.board || engine).captures[WHITE];
     $('moveCounter').textContent = '第 ' + currentStep + ' 手';
     $('gameTag').textContent = engine.size + ' 路棋盘  ·  ' + (isAI ? diffNames[gameConfig.diff] + ' AI' : '双人对弈');
     $('turnTitle').textContent = title;
     $('mobileTurn').textContent = title;
-    $('pillBlack').classList.toggle('turn', !engine.over && engine.turn === BLACK);
-    $('pillWhite').classList.toggle('turn', !engine.over && engine.turn === WHITE);
+    $('turnTitle').classList.toggle('thinking',computer && !inHistory);
+    $('miniGameTag').textContent = engine.size + ' 路 · ' + (isAI ? diffNames[gameConfig.diff] : '双人');
+    $('resumeEnd').hidden = !inHistory;
+    mainCanvas.classList.toggle('drag-board',engine.size > 9 && prefs.confirmMove && !blocked && !variation);
+    $('variationBar').hidden = !variation;
+    if (variation) {
+      const {step,pv} = variation;
+      $('lineCount').textContent = step + ' / ' + pv.length + ' 手';
+      $('linePrev').disabled = step === 1;
+      $('lineNext').disabled = step === pv.length;
+      $('moveCounter').textContent = '预演第 ' + step + ' 手';
+    }
+    $('pillBlack').classList.toggle('turn', !engine.over && (variation?.board || engine).turn === BLACK);
+    $('pillWhite').classList.toggle('turn', !engine.over && (variation?.board || engine).turn === WHITE);
+    $('btnScoreEnd').disabled = (computer && !inHistory) || !!variation;
     $('btnPass').disabled = blocked;
     $('btnUndo').disabled = !currentStep || (isAI && gameConfig.playerColor === WHITE && currentStep === 1);
     $('btnHint').disabled = blocked;
@@ -1798,12 +1292,12 @@
     $('btnTerritory').classList.toggle('active',showTerritory);
     $('btnTerritory').setAttribute('aria-pressed',showTerritory);
     $('confirmBar').hidden = !pendingMove;
-    document.querySelector('.action-bar').hidden = !!pendingMove;
+    document.querySelector('.action-bar').hidden = !!pendingMove || !!variation;
     if (pendingMove) $('confirmCoord').textContent = color + ' ' + coordStr(pendingMove.r,pendingMove.c,engine.size);
 
     estimate = engine.estimateTerritory();
     const rate = br[currentStep].winRateB;
-    $('winrateWrap').hidden = !prefs.winrate;
+    $('winrateWrap').hidden = !prefs.winrate || !!variation;
     $('wrBar').style.width = rate + '%';
     $('wrBlackLbl').textContent = '黑 ' + rate + '%';
     $('wrWhiteLbl').textContent = '白 ' + (100-rate) + '%';
@@ -1834,8 +1328,7 @@
   }
 
   function seek(step) {
-    clearTimeout(aiTimer);
-    aiThinking = false;
+    cancelThinking();
     const br = branches[activeBranchIdx];
     currentStep = step;
     restoreSnapshot(br[step]);
@@ -1872,46 +1365,64 @@
   function commitMove(r,c,isPlayer = true) {
     if (engine.over || (isPlayer && isComputerTurn())) return;
     const color = engine.turn;
-    const ev = evaluateMoveCandidate(engine,r,c,color);
+    const ev = evaluatedPoint(r,c);
     if (!ev) return showToast(engine.isLegal(r,c,color).reason);
     let suggestion;
     if (isPlayer && prefs.teachMode !== 'silent') {
-      const [best] = getTopRecommendations(engine,color,1);
-      if (best && best.score - ev.score >= 34) suggestion = best;
+      const [best] = readings.get(snapshot()) || getTopRecommendations(engine,color,1);
+      if (best && (best.net ?? best.score) - (ev.net ?? ev.score) >= 34) suggestion = best;
     }
     const res = engine.play(r,c,color);
     if (!res.ok) return showToast(res.reason);
-    playStoneSound(r,c,engine.size,res.captured.length > 0);
+    audio.stone(r,c,engine.size,res.captured.length);
     recordMove({r,c,color},ev,suggestion);
+    mainRenderer.animateMove(r,c,color,res.captured);
   }
 
-  function triggerAIMove() {
-    if (aiThinking || !isComputerTurn()) return;
+  const analysis = createAnalysis(core);
+  let generation = 0;
+  function cancelThinking() {
+    generation++;
+    clearTimeout(aiTimer);
+    aiThinking = false;
+    loadingHints = false;
+    analysis.stop();
+  }
+
+  async function triggerAIMove() {
+    if (aiThinking || !isComputerTurn() || !mainCanvas.clientWidth ||
+        document.hidden || document.querySelector('.modal-mask.show') ||
+        currentStep < branches[activeBranchIdx].length - 1) return;
     aiThinking = true;
+    const id = ++generation;
+    const start = performance.now();
+    const mv = await analysis.run(engine,gameConfig.diff);
+    if (!mv || generation !== id) return;
+    // Keep a readable pause between moves, even when the opening is trivial.
     aiTimer = setTimeout(() => {
+      if (generation !== id || !isComputerTurn()) return;
       aiThinking = false;
-      if (!isComputerTurn()) return;
-      const mv = chooseAIMove(engine,gameConfig.diff);
       if (mv.pass) handlePass(false);
       else commitMove(mv.r,mv.c,false);
-    }, 480);
+    }, Math.max(0,380 - (performance.now()-start)));
   }
 
   function handlePass(isPlayer = true) {
     if (engine.over || (isPlayer && isComputerTurn())) return;
     const color = engine.turn;
     engine.pass();
+    audio.cue(engine.over ? "complete" : "pass");
     recordMove({pass:true,color},null);
   }
 
   $('btnUndo').onclick = () => {
     let target = currentStep-1;
     if (gameConfig.mode === 'ai' && engine.turn === gameConfig.playerColor) target--;
-    if (target >= 0) seek(target);
+    if (target >= 0) { audio.cue('undo'); seek(target); }
   };
 
   mainCanvas.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse' || isComputerTurn() || engine.over || pendingMove) return;
+    if (e.pointerType !== 'mouse' || variation || isComputerTurn() || engine.over || pendingMove) return;
     const pt = mainRenderer.pointFromEvent(e);
     if (pt?.r !== hoverPt?.r || pt?.c !== hoverPt?.c) {
       hoverPt = pt;
@@ -1921,13 +1432,64 @@
   mainCanvas.onpointerleave = () => {
     if (hoverPt) { hoverPt = null; drawBoard(); }
   };
+  // On a dense touch board, slide the magnifier to a point and lift to
+  // preview. The browser may still synthesize a click after pointerup.
+  const lens = $('lens');
+  let dragId = null, skipTap = false;
+  function hideLens() {
+    dragId = null;
+    lens.hidden = true;
+  }
+  function magnify(e) {
+    if (dragId !== e.pointerId) return;
+    const pt = mainRenderer.pointFromEvent(e);
+    if (!pt) { lens.hidden = true; return; }
+    const {pad,cell,w} = mainRenderer.getMetrics();
+    const x = pad+pt.c*cell, y = pad+pt.r*cell;
+    lens.hidden = false;
+    lens.style.left = Math.max(0,Math.min(w-108,x-54)) + 'px';
+    lens.style.top = (y > 132 ? y-132 : Math.min(y+35,w-108)) + 'px';
+    lens.lastElementChild.textContent = coordStr(pt.r,pt.c,engine.size);
+    const ctx = lens.firstElementChild.getContext('2d');
+    const ratio = mainCanvas.width/w, span = cell*2.8;
+    ctx.fillStyle = THEMES[prefs.theme].bg1;
+    ctx.fillRect(0,0,216,216);
+    ctx.drawImage(mainCanvas,(x-span/2)*ratio,(y-span/2)*ratio,span*ratio,span*ratio,0,0,216,216);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#d84929';
+    ctx.beginPath();
+    ctx.arc(108,108,33,0,2*Math.PI);
+    ctx.stroke();
+  }
+  mainCanvas.addEventListener('pointerdown', e => {
+    skipTap = false;
+    if (!e.isPrimary) return hideLens();
+    if (e.pointerType === 'mouse' || !mainCanvas.classList.contains('drag-board')) return;
+    dragId = e.pointerId;
+    mainCanvas.setPointerCapture(e.pointerId);
+    magnify(e);
+  });
+  mainCanvas.addEventListener('pointermove',magnify);
+  mainCanvas.addEventListener('pointercancel',hideLens);
+  mainCanvas.addEventListener('lostpointercapture',hideLens);
+  mainCanvas.addEventListener('pointerup',e => {
+    if (dragId !== e.pointerId) return;
+    hideLens();
+    skipTap = true;
+    selectPoint(e);
+  });
   mainCanvas.onclick = e => {
+    if (!skipTap || !e.detail) selectPoint(e);
+    skipTap = false;
+  };
+  function selectPoint(e) {
+    if (variation) return showToast('先结束预演，再回到原局落子。');
     const pt = mainRenderer.pointFromEvent(e);
     if (!pt) return showToast('请点横线和竖线相交的地方。');
     if (engine.board[pt.r][pt.c]) {
-      pendingMove = hoverPt = null;
-      showHints = false;
-      cachedHints = [];
+      const group = mainRenderer.group;
+      clearSelection();
+      mainRenderer.group = group;
       mainRenderer.inspect(engine,pt.r,pt.c);
       syncPlayUI();
       return;
@@ -1936,23 +1498,35 @@
     if (isComputerTurn()) return showToast(aiThinking ? 'AI 正在思考' : '请用回放箭头退到轮你下棋的那一手。');
     const check = engine.isLegal(pt.r,pt.c);
     if (!check.ok) return showToast(check.reason);
-    if (prefs.confirmMove && (pendingMove?.r !== pt.r || pendingMove?.c !== pt.c)) {
-      clearSelection();
-      pendingMove = pt;
-      syncPlayUI();
+    if ((prefs.confirmMove || pendingMove || showHints) && (pendingMove?.r !== pt.r || pendingMove?.c !== pt.c)) {
+      previewPoint(pt.r,pt.c);
     } else commitMove(pt.r,pt.c);
-  };
+  }
   $('btnConfirmYes').onclick = () => { if (pendingMove) commitMove(pendingMove.r,pendingMove.c); };
-  $('btnConfirmNo').onclick = () => { clearSelection(); syncPlayUI(); };
-  $('btnHint').onclick = () => {
-    mainRenderer.group = null;
-    showHints = !showHints;
-    if (showHints) showTerritory = false;
-    cachedHints = showHints ? getTopRecommendations(engine,engine.turn,3) : [];
+  $('btnConfirmNo').onclick = cancelPreview;
+  $('btnHint').onclick = async () => {
+    setFocusMode(false);
+    const opening = !showHints;
+    clearSelection();
+    if (!opening) return syncPlayUI();
+    showTerritory = false;
+    showHints = true;
+    const position = snapshot();
+    if (!readings.has(position)) {
+      loadingHints = true;
+      syncPlayUI();
+      const id = ++generation;
+      const moves = await analysis.run(engine,5,true);
+      if (!moves || generation !== id) return;
+      readings.set(position,moves);
+      loadingHints = false;
+    }
+    cachedHints = readings.get(position);
     syncPlayUI();
-    if (showHints) revealFeedback($('teachContent').firstElementChild,mainCanvas);
+    revealFeedback($('teachContent'),mainCanvas);
   };
   $('btnTerritory').onclick = () => {
+    setFocusMode(false);
     clearSelection();
     showTerritory = !showTerritory;
     syncPlayUI();
@@ -1969,6 +1543,35 @@
   };
 
   /* ==================== REVIEW & SGF EXPORT ==================== */
+  // Dead groups are a reversible annotation for this score sheet only.
+  const dead = new Set();
+  const scorer = new GoBoardRenderer($('scoreCanvas'), () => engine.size);
+  function scoreBoard() {
+    if (!$('scoreCanvas').clientWidth) return;
+    const board = engine.clone();
+    for (const key of dead) board.board[key >> 5][key % 32] = EMPTY;
+    const result = board.estimateTerritory(true);
+    $('rvBlackScore').textContent = result.bScore;
+    $('rvWhiteScore').textContent = result.wScore;
+    $('reviewVerdict').textContent = (result.diff > 0 ? '黑棋' : '白棋') +
+      '领先 ' + Math.abs(result.diff) + ' 目';
+    $('scoreCount').textContent = '已标记 ' + dead.size + ' 颗死子';
+    $('scoreClear').disabled = !dead.size;
+    scorer.resize();
+    scorer.render(engine,{territoryMap:result.map,dead});
+  }
+  $('scoreCanvas').onclick = e => {
+    const pt = scorer.pointFromEvent(e);
+    if (!pt || !engine.board[pt.r][pt.c]) return showToast('点一颗死子，整块棋都会标上红叉。');
+    const remove = dead.has(pt.r * 32 + pt.c);
+    for (const [r,c] of engine.getGroup(pt.r,pt.c).stones) {
+      if (remove) dead.delete(r * 32 + c);
+      else dead.add(r * 32 + c);
+    }
+    scoreBoard();
+  };
+  $('scoreClear').onclick = () => { dead.clear(); scoreBoard(); };
+
   function openReviewModal() {
     const est = engine.estimateTerritory();
     const br = branches[activeBranchIdx].slice(0,currentStep + 1);
@@ -2000,7 +1603,7 @@
     const tipText = swingMove > 0
       ? '第 ' + swingMove + ' 手前后，形势条变化最大。回到第 ' + (swingMove-1) + ' 手，看看还有哪些选择。'
       : '多下几手，再回来看双方的形势变化。';
-    $('reviewTips').textContent = tipText + (engine.over ? ' 按盘面数子，未自动移除死棋。' : ' 当前只作估算，地盘还会变化。') +
+    $('reviewTips').textContent = tipText + (engine.over ? ' 按盘面数子，死子标记仅在本次复盘有效。' : ' 当前只作估算，地盘还会变化。') +
       '白棋贴 ' + est.komi + ' 目。';
     $('reviewJump').hidden = swingMove === 0;
     $('reviewJump').textContent = '回到第 ' + (swingMove-1) + ' 手看看';
@@ -2009,7 +1612,11 @@
       seek(swingMove-1);
       window.scrollTo(0,0);
     };
+    dead.clear();
+    scorer.cursor = null;
+    $('scoring').hidden = !engine.over;
     openModal('modalReview');
+    if (engine.over) scoreBoard();
   }
 
   document.getElementById('btnScoreEnd').addEventListener('click', openReviewModal);
@@ -2047,12 +1654,46 @@
     }
   });
 
-  const refreshStudy = setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, revealFeedback,
-    progress: userProgress, save: persistAll, sound: playStoneSound, toast: showToast });
+  const study = setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, revealFeedback,
+    progress: userProgress, save: persistAll, sound: audio.stone, cue: audio.cue, toast: showToast });
   /* ==================== NAVIGATION, MODALS & SETTINGS ==================== */
+  function setFocusMode(active) {
+    if (active === document.body.classList.contains('focused')) return;
+    document.body.classList.toggle('focused',active);
+    const btn = $('btnFocus');
+    btn.innerHTML = goIcon(active ? 'shrink':'focus');
+    btn.title = active ? '退出专注' : '专注对弈';
+    btn.setAttribute('aria-label',btn.title);
+    btn.setAttribute('aria-pressed',active);
+    if (active) {
+      clearSelection();
+      showTerritory = false;
+      $('toast').classList.remove('show');
+    }
+    window.scrollTo(0,0);
+    redrawAllBoards();
+  }
+  $('btnFocus').onclick = () => setFocusMode(!document.body.classList.contains('focused'));
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hideLens();
+      if (aiThinking) cancelThinking();
+      if (loadingHints) clearSelection();
+    } else if (mainCanvas.clientWidth) {
+      redrawAllBoards();
+      triggerAIMove();
+    }
+  });
+
   document.querySelectorAll('.nav-tab').forEach(tab => {
     tab.addEventListener('click', () => {
       const view = tab.dataset.view;
+      $('btnFocus').hidden = view !== 'play';
+      if (view !== 'play') {
+        if (loadingHints) clearSelection();
+        if (aiThinking) cancelThinking();
+      }
       $('toast').classList.remove('show');
       document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t === tab));
       document.querySelectorAll('.view-section').forEach(s => s.classList.toggle('active', s.id === `view-${view}`));
@@ -2060,31 +1701,45 @@
       tab.setAttribute('aria-current','page');
       window.scrollTo(0,0);
       redrawAllBoards();
+      if (view === 'play') triggerAIMove();
     });
   });
 
   let lastFocus;
   function openModal(id) {
+    if (aiThinking) cancelThinking();
     lastFocus = document.activeElement;
     if (id === 'modalNewGame') {
+      explainLevel(gameConfig.diff);
       $('replaceWarning').hidden = !gameCounted;
       for (const [name,setting] of Object.entries({segMode:'mode',segSize:'size',segDiff:'diff',segColor:'playerColor'})) {
-        $(name).querySelectorAll('button').forEach(button => button.classList.toggle('active',button.dataset.val === String(gameConfig[setting])));
+        $(name).querySelectorAll('button').forEach(button => {
+          const active = button.dataset.val === String(gameConfig[setting]);
+          button.classList.toggle('active',active);
+          button.setAttribute('aria-pressed',active);
+        });
       }
       syncModeFields(gameConfig.mode);
     }
     $(id).classList.add('show');
+    $(id).querySelector('.modal-box').scrollTop = 0;
     $(id).querySelector('button').focus({preventScroll:true});
   }
   function closeModal(id) {
     $(id).classList.remove('show');
     lastFocus?.focus({preventScroll:true});
+    if (isComputerTurn()) requestAnimationFrame(triggerAIMove);
   }
   document.addEventListener('keydown', e => {
     const modal = document.querySelector('.modal-mask.show');
     if (modal && e.key === 'Escape') closeModal(modal.id);
+    if (!modal && e.key === 'Escape' && mainCanvas.clientWidth) {
+      if (variation) setVariation(0);
+      else if (pendingMove || showHints) cancelPreview();
+      else setFocusMode(false);
+    }
     if (!modal || e.key !== 'Tab') return;
-    const controls = [...modal.querySelectorAll('button,textarea')].filter(el => el.offsetWidth);
+    const controls = [...modal.querySelectorAll('button,textarea,select,input,canvas')].filter(el => el.offsetWidth && !el.disabled);
     const first = controls[0], last = controls[controls.length-1];
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
@@ -2103,18 +1758,28 @@
   document.getElementById('btnNewGame').addEventListener('click', () => openModal('modalNewGame'));
   function bindSeg(id, cb) {
     const el = document.getElementById(id);
+    el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed',b.classList.contains('active')));
     el.addEventListener('click', (e) => {
       const btn = e.target.closest('.seg-btn');
       if (!btn) return;
       el.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b === btn));
       cb(btn.dataset.val);
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed',b === btn));
     });
   }
   function syncModeFields(mode) {
     $('rowDiff').hidden = $('rowColor').hidden = mode !== 'ai';
   }
   bindSeg('segMode', syncModeFields);
-  for (const id of ['segSize','segDiff','segColor']) bindSeg(id, () => {});
+  function explainLevel(level) {
+    $('levelInfo').textContent = [
+      '', '适合初学，先练数气和提子。', '适合练习连接、打吃和救棋。',
+      '注意防守，留意对手的反击。', '会预判后续变化，别轻易留下断点。',
+      '会花更多时间推演，适合练习复杂攻防。'
+    ][level];
+  }
+  bindSeg('segDiff',explainLevel);
+  for (const id of ['segSize','segColor']) bindSeg(id, () => {});
   $('btnStartNewGame').addEventListener('click', () => {
     const selection = id => $(id).querySelector('.active').dataset.val;
     Object.assign(gameConfig, {mode: selection('segMode'), diff: Number(selection('segDiff')),
@@ -2127,6 +1792,7 @@
   document.getElementById('btnSettings').addEventListener('click', () => openModal('modalSettings'));
   bindSeg('segBoardTheme', (v) => {
     prefs.theme = v;
+    if (prefs.sound) audio.stone(4,4,9,0);
     persistAll();
     redrawAllBoards();
   });
@@ -2156,25 +1822,62 @@
   bindSwitch('swMoveNums', 'moveNums');
   bindSwitch('swWinrate', 'winrate', () => syncPlayUI());
 
-  // Sound & Ambient buttons
-  const btnSound = document.getElementById('btnSound');
+  bindSwitch('swMotion', 'motion');
+  bindSeg('settingsTabs', id => {
+    $('boardSettings').hidden = id !== 'boardSettings';
+    $('soundSettings').hidden = id !== 'soundSettings';
+  });
   function renderAudioButtons() {
-    btnSound.innerHTML = goIcon(prefs.sound ? 'sound':'mute');
-    btnSound.setAttribute('aria-pressed',prefs.sound);
-    $('btnAmbient').setAttribute('aria-pressed',prefs.ambient);
+    audio.sync();
+    $('btnSound').innerHTML = goIcon(prefs.sound ? 'sound':'mute');
+    $('btnAmbient').innerHTML = goIcon(prefs.ambience === 'rain' ? 'rain' : 'leaf');
+    $('btnAmbient').title = (prefs.ambient ? '关闭' : '开启') + (prefs.ambience === 'rain' ? '细雨声' : '微风声');
+    $('btnAmbient').setAttribute('aria-label',prefs.ambience === 'rain' ? '细雨声' : '微风声');
+    for (const [key,name] of [['sound','Sound'], ['ambient','Ambient']]) {
+      $('btn'+name).setAttribute('aria-pressed',prefs[key]);
+      $('sw'+name).setAttribute('aria-checked',prefs[key]);
+      $('sw'+name).classList.toggle('on',prefs[key]);
+    }
+    $('testStone').disabled = !prefs.sound || !prefs.volume;
+    $('segAmbience').querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active',b.dataset.val === prefs.ambience);
+      b.setAttribute('aria-pressed', b.dataset.val === prefs.ambience);
+    });
   }
-  renderAudioButtons();
-  btnSound.onclick = () => {
-    prefs.sound = !prefs.sound;
-    renderAudioButtons();
+  bindSwitch('swSound','sound',renderAudioButtons);
+  bindSwitch('swAmbient','ambient',renderAudioButtons);
+  bindSwitch('swHaptics','haptics',renderAudioButtons);
+  if (!navigator.vibrate) {
+    $('swHaptics').disabled = true;
+    $('vibrationNote').textContent = '当前设备或浏览器不支持振动。';
+  }
+  bindSeg('segAmbience', name => {
+    prefs.ambience = name;
+    prefs.ambient = true;
     persistAll();
+    renderAudioButtons();
+  });
+  for (const key of ['volume','ambientVolume']) {
+    const input = $(key);
+    input.value = prefs[key];
+    $(key+'Value').textContent = input.value + '%';
+    input.oninput = () => {
+      prefs[key] = input.valueAsNumber;
+      $(key+'Value').textContent = input.value + '%';
+      renderAudioButtons();
+    };
+    input.onchange = persistAll;
+  }
+  $('testStone').onclick = () => audio.stone(4,4,9,0);
+  $('btnSound').onclick = () => {
+    $('swSound').click();
     showToast(prefs.sound ? '已开启落子音效' : '已关闭落子音效');
   };
   $('btnAmbient').onclick = () => {
-    toggleAmbientSound(!prefs.ambient);
-    renderAudioButtons();
-    showToast(prefs.ambient ? '已开启微风声' : '已关闭微风声');
+    $('swAmbient').click();
+    showToast(prefs.ambient ? (prefs.ambience === 'wind' ? '已开启微风声' : '已开启细雨声') : '已关闭环境声');
   };
+  renderAudioButtons();
 
   // Toast helper
   let toastTimer = null;
@@ -2187,15 +1890,17 @@
   }
 
   function redrawAllBoards() {
+    if (engine.over) scoreBoard();
     if (mainCanvas.clientWidth) {
       mainRenderer.resize();
       syncPlayUI();
-    } else refreshStudy();
+    } else study.refresh();
   }
 
   // Sync saved theme button state
   document.querySelectorAll('#segBoardTheme .seg-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.val === prefs.theme);
+    b.setAttribute('aria-pressed', b.dataset.val === prefs.theme);
   });
 
   window.addEventListener('resize', redrawAllBoards);

@@ -227,7 +227,7 @@ details[open] summary::after { content: "−" }
   .action-bar button { gap: 4px; font-size: 14px }
   .top-actions { gap: 5px }
 }
-@media (max-width: 820px) {
+@media (max-width: 820px), (max-width: 1100px) and (max-aspect-ratio: 7/8) {
   :root { --head: 56px; --pad: 12px; --gutter: 16px; --radius: 14px; --nav: 60px }
   body::before { background-size: auto 100%; background-position: 18% center; opacity: .65 }
   .toolbar { display: flex; justify-content: space-between }
@@ -318,7 +318,7 @@ details[open] summary::after { content: "−" }
   body::before { background-size: 100% 100% }
   .nav-tabs { position: static; height: 100%; padding: 0; gap: 3px; width: auto; border: none; background: none; box-shadow: none }
   .nav-tab { flex: auto; flex-direction: row; font-size: 13px; gap: 5px; padding-inline: 6px }
-  .nav-tab.active::after { top: auto; bottom: -1px }
+  .nav-tab.active::after { top: auto; bottom: -1px; width:auto }
   .nav-tab .icon { width: 17px; height: 17px }
   .top-actions { gap: 2px }
   .top-actions .icon-btn { border: 0; width: 34px; height: 36px }
@@ -363,4 +363,203 @@ details[open] summary::after { content: "−" }
 }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition: none !important; animation: none !important }
+}
+
+/* Board interaction and focused play */
+.board-stage { position:relative; isolation:isolate }
+#mainCanvas.drag-board { touch-action: pinch-zoom }
+#lens { position:absolute; width:108px; height:108px; border:3px solid var(--paper); border-radius:50%; overflow:hidden; pointer-events:none; box-shadow:0 6px 20px #24190970 }
+#lens canvas { width:100%; height:100% }
+#lens b { position:absolute; bottom:0; left:0; right:0; color:#fff; background:#133b30df; text-align:center; font-size:13px }
+.turn .stone { outline: 1px solid #b5843a; outline-offset:3px }
+.player { min-width:0 }
+#miniGameTag { display:none }
+#btnFocus { margin-right: 3px }
+.focused #view-play .side-col, .focused .nav-tabs { display:none }
+.focused .play-grid { display:block; max-width:min(92vw,calc(100dvh - var(--head) - 182px - env(safe-area-inset-bottom))) }
+.focused .toolbar { display:flex; justify-content:space-between }
+.focused .main-wrap { padding-block:12px calc(12px + env(safe-area-inset-bottom)) }
+.focused #mobileTurn { display:block; text-align:center; color:var(--accent); font-weight:600; margin-top:4px }
+.focused .players-bar { margin-bottom:12px }
+.focused .board-col { position:static }
+@media (min-width:821px) and (min-height:551px) {
+  .study-board,.board-col { position:sticky; top:12px }
+  .play-grid,.study-layout { --side:clamp(356px,29.5vw,406px) }
+  .card { --gutter:clamp(18px,1.55vw,24px) }
+  .action-bar button,.confirm-bar button { font-weight:600 }
+  .top-actions .icon-btn { background:var(--paper) }
+  .nav-tab.active::after { height:3px; left:17%; right:17% }
+  .scene-title { font-size:27px }
+  .status-card .scene { position:relative }
+}
+#btnHint.active,#btnTerritory.active { background:var(--soft) }
+#turnTitle.thinking::after { content:"•••"; display:inline-block; margin-left:7px; font:600 14px sans-serif; vertical-align:middle; letter-spacing:2px; animation:breathe 1.1s ease-in-out infinite alternate }
+@keyframes breathe { from{opacity:.25} to{opacity:1} }
+.line-controls { min-height:62px; display:flex; justify-content:space-between; align-items:center; gap:6px; background:var(--paper); box-shadow:var(--shadow); padding:8px; border:1px solid var(--line); border-radius:var(--radius) }
+.line-controls .icon-btn { background:var(--soft); color:var(--accent) }
+#resumeEnd { margin-left:auto; font-size:13px }
+#moveSlider { height:22px }
+.branch-list { max-height:116px; overflow:auto }
+.history .mini-btn { background:var(--tint); border-color:transparent }
+.start-links,.hint-tabs,.tip-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px }
+.start-links button,.hint-tabs button,.tip-actions button { font-size:14px; min-height:40px; flex:auto; padding:6px 10px }
+.start-links button:first-child { background:var(--soft); color:var(--accent) }
+.start-links .icon,.tip-actions .icon { width:17px; height:17px }
+.hint-tabs button { border:1px solid var(--line); flex:1; flex-wrap:nowrap; padding:6px }
+.hint-tabs button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); background:var(--soft) }
+.hint-tabs b { width:20px; height:20px; display:grid; place-items:center; font-size:12px; border-radius:50%; background:#126250; color:white }
+.hint-tabs button:nth-child(2) b { background:#45648d }
+.hint-tabs button:nth-child(3) b { background:#a55925 }
+.tip-actions { margin-top:10px }
+.tip-actions button { min-height:38px; font-size:13px }
+.pv-track { display:flex; position:relative; gap:6px; align-items:center; overflow-x:auto; margin-top:12px; padding:3px; scrollbar-width:thin }
+.pv-track button { flex:none; min-height:36px; padding:4px 9px; font-size:13px; border:1px solid var(--line); gap:6px }
+.pv-track button[aria-pressed=true] { border-color:var(--accent); background:var(--soft); color:var(--accent) }
+#scoring .board-stage { margin:10px auto }
+#scoring .row { margin-bottom:12px }
+.impact { border-radius:50%; border:2px solid #ffebc6; box-shadow:0 0 4px #462c0550 }
+#lens { z-index:2 }
+.pv-track .stone { height:13px; width:13px; box-shadow:0 1px 3px #06191040 }
+#teachContent .teach-line { line-height:1.72 }
+.coach .card-head { padding-bottom:0; border:0 }
+.coach .card-head:has(+ :not([hidden])) { padding-bottom:12px }
+#learnMove { margin-top:9px; justify-content:flex-start; text-align:left; font-size:13px; gap:7px; padding-inline:2px }
+#learnMove .icon { width:16px }
+#learnMove .icon:last-child { width:13px }
+#resumeEnd { white-space:nowrap }
+.modal-box,.catalog { overscroll-behavior:contain }
+.library.open { overflow:auto; overscroll-behavior:contain }
+.library.open > :not(.catalog) { flex:none }
+.library.open .catalog { min-height:88px }
+#blunderBox { padding-block:8px }
+#blunderBox .text-btn { min-height:30px }
+.feedback.success { background:var(--soft); font-weight:600; border-left:3px solid var(--accent) }
+#reviewJump { margin-bottom:10px }
+
+/* Training and library controls */
+.study-tools { gap:6px; display:flex; align-items:center; flex:none }
+#bookmark { color:var(--accent); background:var(--surface); border:1px solid var(--line) }
+#bookmark[aria-pressed=true] .icon { fill:currentColor }
+.library-tools,.search { display:flex; gap:8px; align-items:center }
+.library-tools { margin-top:12px }
+.search { padding:0 10px; flex:1; min-width:0; border:1px solid var(--line); background:var(--tint); border-radius:10px; color:var(--muted) }
+.search .icon { width:17px }
+.search input { min-width:0; width:100%; height:38px; border:0; outline:0; background:none; font-size:14px; color:var(--ink) }
+.search:focus-within { border-color:var(--accent) }
+#topic { font-size:13px; padding:8px 4px; border:1px solid var(--line); background:var(--paper); height:40px }
+#randomPz { border-radius:10px; background:var(--soft); color:var(--accent) }
+#nextUnlearned { font-size:13px }
+#puzzleFilters { margin:10px -3px; gap:1px; flex-wrap:wrap }
+#puzzleFilters button { padding:6px 4px; min-width:35px; font-size:13px }
+#puzzleFilters .active { background:var(--jade); color:white }
+.catalog { max-height:clamp(176px,calc(var(--board) - 352px),356px) }
+#guideSidebar { max-height:clamp(205px,calc(var(--board) - 298px),390px) }
+.catalog .num { color:var(--accent); opacity:.85 }
+.catalog button.active { box-shadow:inset 3px 0 var(--accent) }
+.catalog button .meta { font-size:12px; padding-left:4px }
+.catalog h3 { position:sticky; top:0; background:var(--paper); margin:0; padding:10px; font-weight:650; z-index:1 }
+#pzFeedback.initial { padding:0; margin-top:6px; background:none; font-size:13px; color:var(--muted) }
+.daily { gap:9px; width:100%; margin-top:14px; min-height:44px; justify-content:flex-start; background:var(--soft); color:var(--accent); padding:8px 12px; font-size:14px; font-weight:650 }
+.daily.selected { background:var(--jade); color:white }
+.daily > span:last-child .icon { width:16px; height:16px }
+#dailyTrack { margin-left:auto; display:flex; align-items:center; gap:7px }
+#dailyTrack i { width:9px; height:9px; border:1px solid currentColor; border-radius:50% }
+#dailyTrack .here { outline:1px solid; outline-offset:2px }
+#dailyTrack .done { background:currentColor }
+.library.open .catalog,.library.open #guideSidebar { max-height:60vh }
+#quizOptions button { line-height:1.5; min-height:42px }
+#quizOptions .active::after { content:"✓"; margin-left:auto; color:var(--accent) }
+
+/* Settings */
+#settingsTabs { margin-bottom:18px }
+#segBoardTheme { background:none; gap:8px; padding:0 }
+#segBoardTheme button { font-size:13px; white-space:nowrap; border:1px solid var(--line); padding:5px 4px 7px; flex-direction:column; gap:6px }
+#segBoardTheme button::before { content:""; flex:none; width:100%; height:39px; border-radius:5px; background-color:var(--wood); background-image:linear-gradient(90deg,transparent 47%,#49311d75 48%,#49311d75 52%,transparent 53%),linear-gradient(0deg,transparent 47%,#49311d75 48%,#49311d75 52%,transparent 53%),linear-gradient(112deg,#fff2,transparent); background-size:18px 18px,18px 18px,100%; background-position:center }
+#segBoardTheme .active { border-color:var(--accent); background:var(--soft) }
+[data-val=kaya] { --wood:#efc483 }
+[data-val=bamboo] { --wood:#dccc93 }
+[data-val=walnut] { --wood:#795338 }
+[data-val=paper] { --wood:#efebe1 }
+.volume-row { display:flex; align-items:center; justify-content:space-between; font-size:14px; gap:14px; margin:5px 0 14px }
+.volume-row input { flex:1; min-width:0; accent-color:var(--accent); cursor:pointer }
+.volume-row output { font-weight:600; color:var(--accent); text-align:right; width:42px }
+#soundSettings .toggle-row { border:0; font-weight:600 }
+#segAmbience { margin:4px 0 16px }
+#testStone { width:100%; margin:2px 0 10px; color:var(--accent); background:var(--soft) }
+button.switch.on:not(:disabled):hover { background:var(--jade) }
+button.switch:not(.on):not(:disabled):hover { background:#88928c }
+#levelInfo { padding-top:7px }
+#replaceWarning { margin-bottom:10px }
+@media (max-width:820px) and (min-height:551px), (max-width:1100px) and (max-aspect-ratio:7/8) and (min-height:551px) {
+  .topbar { color:#f6f6ed; background:#0c4036; position:relative }
+  .topbar::before { content:""; position:absolute; left:35%; right:40%; bottom:0; height:var(--head); background:url('crane.jpg') right 28% / auto 98% no-repeat; mask-image:linear-gradient(90deg,transparent 0%,black 40%,black 85%,transparent 100%); opacity:.86; pointer-events:none }
+  .topbar .brand,.topbar .top-actions { position:relative }
+  .top-actions { color:#fff; gap:0 }
+  .nav-tabs { color:var(--ink) }
+  .top-actions .icon-btn { width:36px; background:transparent }
+  .top-actions .icon-btn[aria-pressed=true]:not(#btnSound) { background:#ffffff20; color:white }
+  .top-actions .icon-btn:hover { background:#ffffff20 !important; color:white !important }
+  .focused .play-grid { max-width:min(100%,calc(100dvh - 212px)) }
+  .focused .main-wrap { min-height:calc(100dvh - var(--head) - 1px - env(safe-area-inset-top)); display:grid; align-items:center }
+  .focused #view-play { min-width:0 }
+  .players-bar { height:47px; margin-bottom:12px }
+  .players-bar .stone { width:31px; height:31px }
+  #miniGameTag { display:block; font-size:11px; line-height:1.4; text-align:center; color:var(--muted) }
+  #mobileTurn { margin-top:0; line-height:1.4 }
+  #moveCounter { font-size:14px }
+  .study-tools { gap:5px }
+  .study-tools #bookmark { width:35px; height:35px }
+  .study-head h2 { flex-wrap:wrap; gap:5px; line-height:1.4 }
+  #mobileGoal { font-size:14px }
+  .coach .card-head:has(+ :not([hidden])) { padding-bottom:0; border:none }
+  #teachContent .teach-line { margin-top:8px; line-height:1.68 }
+  #teachContent .teach-line + .teach-line { padding-top:8px }
+  .start-links,.hint-tabs { margin-top:10px }
+  .start-links button { font-size:13px; padding:5px }
+  .daily { margin-top:10px }
+  .search input { font-size:16px }
+  .study-actions button { gap:4px; padding-inline:2px }
+}
+/* Portrait tablets have room for a larger board above the lesson. */
+@media (min-width:700px) and (max-width:1100px) and (max-aspect-ratio:7/8) {
+  :root { --head:66px; --gutter:20px; --pad:18px; --nav:66px }
+  .topbar::before { left:37%; right:42% }
+  .brand { font-size:24px }
+  .top-actions .icon-btn { width:46px; height:46px }
+  .play-grid,.study-layout { max-width:min(88vw,57vh,760px); gap:17px }
+  .board-col,.study-board { position:static }
+  .player-name,h2,.study-head h2 { font-size:18px }
+  .players-bar { margin-bottom:18px }
+  .players-bar .stone { width:40px; height:40px }
+  #mobileTurn,.player .meta { font-size:14px }
+  #miniGameTag { display:none }
+  .action-bar button,.nav-tab { flex-direction:row; gap:8px; font-size:16px }
+  .study-actions button,.study-text,#teachContent,#mobileGoal,#lessonTask { font-size:16px }
+  .study-card .scene { padding-block:22px }
+  .library.open { max-width:760px; margin:auto }
+  .focused .play-grid { max-width:min(100%,calc(100dvh - 244px)) }
+}
+@media (max-width:380px) {
+  .history .card-head { gap:3px }
+  #resumeEnd { font-size:12px }
+  #resumeEnd .icon { display:none }
+  .modal-box { padding:16px }
+  .topbar::before { display:none }
+  .players-bar .stone { width:26px; height:26px }
+  #segBoardTheme { gap:4px }
+  #segBoardTheme button { font-size:12px }
+  #puzzleFilters { display:grid; grid-template-columns:repeat(4,1fr) }
+  #puzzleFilters button { min-height:37px }
+  .study-actions button .icon { width:15px }
+  .study-tools .icon-btn,.study-tools .mini-btn { padding-inline:6px }
+}
+@media (min-width:560px) and (max-height:550px) {
+  .line-controls { min-height:36px; padding:1px; font-size:11px; gap:1px }
+  .line-controls button { min-height:32px; height:32px; font-size:11px; padding-inline:2px; gap:0 }
+  .study-tools { gap:1px }
+  .study-tools #bookmark { height:25px; width:25px; font-size:12px }
+  #puzzleFilters { display:grid; grid-template-columns:repeat(4,1fr) }
+  .focused .play-grid { max-width:none; width:min(calc(100dvh - 144px),100%); min-width:185px }
+  .focused #mobileTurn { display:none }
+  #exitLine .icon { display:none }
 }

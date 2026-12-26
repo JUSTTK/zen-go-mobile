@@ -3,12 +3,8 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
-
-const page = readFileSync(join(__dirname, '..', 'www', 'index.html'), 'utf8');
-const rules = page.slice(page.indexOf('class GoEngine'), page.indexOf('class GoBoardRenderer'));
-const { GoEngine, evaluateMoveCandidate, getTopRecommendations, chooseAIMove, buildTeachingExplanation } =
-  runInNewContext(rules + '\n({GoEngine,evaluateMoveCandidate,getTopRecommendations,chooseAIMove,buildTeachingExplanation})',
-    { EMPTY: 0, BLACK: 1, WHITE: 2, COLS: 'ABCDEFGHJKLMNOPQRST' });
+const { GoEngine, evaluateMoveCandidate, getTopRecommendations, chooseAIMove,
+  analyzePosition, buildTeachingExplanation } = require('../www/engine.js');
 
 function setup(black, white) {
   const game = new GoEngine();
@@ -18,6 +14,26 @@ function setup(black, white) {
 }
 function tip(game, r, c, mode, preview) {
   return buildTeachingExplanation(evaluateMoveCandidate(game, r, c), game.turn, game.size, mode, preview);
+}
+
+const puzzleWindow = {};
+runInNewContext(readFileSync(join(__dirname, '..', 'www', 'puzzles.js'), 'utf8'), { window: puzzleWindow });
+function practice(id) {
+  const puzzle = puzzleWindow.ZEN_PUZZLES.find(p => p.id === id);
+  assert.ok(puzzle, id);
+  return setup(puzzle.black, puzzle.white);
+}
+
+function replay(game, choice) {
+  const trial = game.clone();
+  assert.ok(choice.pv.length > 0);
+  assert.equal(choice.pv[0].r, choice.r);
+  assert.equal(choice.pv[0].c, choice.c);
+  for (const {r,c,color} of choice.pv) {
+    assert.equal(color, trial.turn);
+    assert.ok(trial.play(r,c).ok);
+  }
+  return trial;
 }
 
 test('开局优先空角，区分角星、边星与天元，首子不占整盘', () => {
@@ -65,11 +81,9 @@ test('解说会随空角数量变化，四角都有棋后指向边上', () => {
 });
 
 test('实战提示与直三、曲三的攻防专题一致', () => {
-  const window = {};
-  runInNewContext(readFileSync(join(__dirname, '..', 'www', 'puzzles.js'), 'utf8'), { window });
   for (const [id, tag] of [['p4', '直三做活'], ['p5', '直三破眼'], ['p6', '曲三做活'], ['p21', '曲三破眼']]) {
-    const puzzle = window.ZEN_PUZZLES.find(p => p.id === id);
-    const game = setup(puzzle.black, puzzle.white);
+    const puzzle = puzzleWindow.ZEN_PUZZLES.find(p => p.id === id);
+    const game = practice(id);
     const [r,c] = puzzle.solutions[0][0];
     const best = chooseAIMove(game, 5);
     assert.equal(best.r, r);
@@ -79,6 +93,87 @@ test('实战提示与直三、曲三的攻防专题一致', () => {
       game.play(r, c);
       for (const [i,j] of best.eye.ends) assert.equal(game.isLegal(i,j).ok, false);
     }
+  }
+});
+
+test('丁四、刀把五、十字五与花六会抢要点，围墙有外气时不贸然断言死活', () => {
+  for (const [id, tag] of [['p25','丁四做活'], ['p26','丁四破眼'], ['p9','刀把五破眼'],
+    ['p10','刀把五做活'], ['p33','花六破眼'], ['p34','花六做活'], ['p38','十字五破眼']]) {
+    const game = practice(id);
+    const best = chooseAIMove(game, 5);
+    assert.ok(tip(game, best.r, best.c).tag.endsWith(tag), id);
+    const rotated = new GoEngine(9);
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) rotated.board[c][8-r] = game.board[r][c];
+    }
+    assert.ok(tip(rotated, best.c, 8-best.r).tag.endsWith(tag), id);
+  }
+  const open = practice('p25');
+  open.board[2][3] = 0;
+  assert.equal(evaluateMoveCandidate(open,4,4).eye, null);
+});
+
+test('优先反提救棋，能分辨普通送吃、倒扑与连环扑', () => {
+  const game = practice('p19');
+  const best = chooseAIMove(game,5);
+  assert.equal(best.rescued,2);
+  assert.equal(best.capturesCount,2);
+  assert.match(tip(game,best.r,best.c).tag,/提子救棋/);
+  const ordinary = setup([],[[0,1]]);
+  assert.equal(evaluateMoveCandidate(ordinary,0,0).snapback, null);
+  assert.ok(getTopRecommendations(ordinary,1,81).every(m => m.r || m.c));
+  for (const [id,c,len,tag] of [['p7',5,3,'倒扑'], ['p35',6,5,'连环扑']]) {
+    const game = practice(id);
+    const move = id === 'p7' ? chooseAIMove(game,5) : evaluateMoveCandidate(game,0,c);
+    assert.ok(tip(game,move.r,move.c).tag.endsWith(tag));
+    assert.equal(move.snapback.gain - move.snapback.cost,2);
+    assert.equal(move.snapback.pv.length,len);
+    const after = replay(game,{r:0,c,pv:move.snapback.pv});
+    assert.ok(after.getGroup(0,c).liberties.size > 1);
+  }
+});
+
+test('长征能推演到实际提子，有接应时不再判为征吃', () => {
+  for (const [id,r,c,minLength] of [['p27',6,2,7], ['p36',7,1,13]]) {
+    const game = practice(id);
+    assert.equal(game.board[r][c],2);
+    const best = chooseAIMove(game,5);
+    assert.ok(best.trapped);
+    assert.ok(best.pv.length >= minLength);
+    assert.equal(replay(game,best).board[r][c],0);
+    assert.match(buildTeachingExplanation(best,1,9).tag,/连续打吃/);
+  }
+  const breaker = practice('p27');
+  breaker.board[5][3] = 2;
+  const chase = analyzePosition(breaker,5,8).find(m => m.r === 6 && m.c === 3);
+  assert.ok(chase && !chase.trapped);
+});
+
+test('两口气仍可能被连续打吃，深读会避开看似能救两子的延伸', () => {
+  const game = setup([[5,3],[5,5]], [[4,3],[6,3],[5,2],[4,5],[6,5],[5,6]]);
+  const [quick] = getTopRecommendations(game,game.turn);
+  assert.equal(quick.saved,2);
+  assert.equal(quick.selfLibs,2);
+  const deep = chooseAIMove(game,5);
+  assert.ok(deep.r !== quick.r || deep.c !== quick.c);
+  game.play(quick.r,quick.c);
+  const chase = chooseAIMove(game,5);
+  assert.equal(replay(game,chase).board[quick.r][quick.c],0);
+});
+
+test('不同难度的候选按净得分排序，每条推演都能逐手重放，原局不变', () => {
+  const game = practice('p27');
+  const before = JSON.stringify(game);
+  for (let level=1; level<=5; level++) {
+    const moves = analyzePosition(game,level);
+    assert.equal(moves.length,3);
+    let last = Infinity;
+    for (const move of moves) {
+      assert.ok(Number.isFinite(move.net) && move.net <= last);
+      last = move.net;
+      replay(game,move);
+    }
+    assert.equal(JSON.stringify(game), before);
   }
 });
 
@@ -118,8 +213,13 @@ test('不推荐自填眼位，停两手后双方面对的空地不计入任何�
     row[3] = 1;
     row[4] = 2;
   }
+  assert.equal(chooseAIMove(settled,5).pass, true);
   settled.pass();
   assert.equal(chooseAIMove(settled).pass, true);
+  const fight = practice('p19');
+  fight.turn = 2;
+  fight.pass();
+  assert.equal(chooseAIMove(fight,5).capturesCount,2);
 });
 
 // A slower independent check: place a stone on a copy, remove neighboring

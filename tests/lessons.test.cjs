@@ -5,12 +5,11 @@ const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 
 const source = name => readFileSync(join(__dirname, '..', 'www', name), 'utf8');
-const page = source('index.html');
-const engine = page.slice(page.indexOf('class GoEngine'), page.indexOf('function coordStr'));
-const GoEngine = runInNewContext(engine + '\nGoEngine', { EMPTY: 0, BLACK: 1, WHITE: 2 });
+const { GoEngine } = require('../www/engine.js');
 const window = {};
 runInNewContext(source('lessons.js'), { window });
 const lessons = window.ZEN_LESSONS;
+runInNewContext(source('puzzles.js'), { window });
 
 function initialBoard(lesson) {
   const game = new GoEngine(9);
@@ -30,7 +29,7 @@ function initialBoard(lesson) {
 test('保留旧版进度，每课都有任务、逐手解说和完整测验', () => {
   const ids = new Set(lessons.map(l => l.id));
   assert.equal(ids.size, lessons.length);
-  for (let i = 1; i <= 8; i++) assert.ok(ids.has('l' + i));
+  for (let i = 1; i <= 35; i++) assert.ok(ids.has('l' + i));
   for (const lesson of lessons) {
     const { title, stage, prose, tip, demo, steps, quiz } = lesson;
     assert.ok(demo.length > 0);
@@ -39,6 +38,20 @@ test('保留旧版进度，每课都有任务、逐手解说和完整测验', ()
     assert.equal(quiz.options.length, 3);
     assert.equal(new Set(quiz.options).size, 3);
     assert.ok(Number.isInteger(quiz.answer) && quiz.answer >= 0 && quiz.answer < quiz.options.length);
+  }
+});
+
+test('五个章节各有七课，课后练习指向可用的棋题', () => {
+  const stages = ['落子与数气', '吃子与救棋', '做眼与手筋', '布局与方向', '收官与复盘'];
+  assert.deepEqual([...new Set(lessons.map(l => l.stage))], stages);
+  const puzzles = new Set(window.ZEN_PUZZLES.map(p => p.id));
+  for (const stage of stages) {
+    const chapter = lessons.filter(l => l.stage === stage);
+    assert.ok(chapter.length >= 7, stage);
+    assert.ok(chapter.filter(l => l.practice).length >= 4, stage);
+    for (const l of chapter) {
+      if ('practice' in l) assert.ok(puzzles.has(l.practice), l.title + ' 的练习不存在');
+    }
   }
 });
 
@@ -57,7 +70,8 @@ test('每手黑棋都有自己的提示，后续提示不直接写出坐标', ()
 test('全部示范都能在游戏引擎中按顺序落子，轮次与提子数正确', () => {
   const captures = {
     l1: [1], l12: [2], l14: [1], l15: [0, 0, 1], l2: [1, 0, 0, 1],
-    l16: [3], l17: [0, 0, 14], l18: [0, 1, 3], l19: [0, 0, 0, 0, 0, 0, 4], l25: [0, 0, 2]
+    l16: [3], l17: [0, 0, 14], l18: [0, 1, 3], l19: [0, 0, 0, 0, 0, 0, 4], l25: [0, 0, 2],
+    l27: [2, 1], l28: [0, 0, 2], l30: [0, 0, 1], l31: [0, 0, 2], l34: [0, 0, 4], l35: [0, 0, 8]
   };
   for (const lesson of lessons) {
     const game = initialBoard(lesson);
@@ -94,7 +108,19 @@ test('数气、打吃、征子和对杀的提示与每步实际气数一致', ()
     ['l19', 6, 6, [2, 1, 2, 1, 2, 1, 1, 0]],
     ['l21', 1, 2, [1, 3]],
     ['l25', 3, 3, [2, 1, 1, 0]],
-    ['l25', 4, 3, [2, 2, 1, 3]]
+    ['l25', 4, 3, [2, 2, 1, 3]],
+    ['l26', 4, 3, [6, 7, 6]],
+    ['l27', 0, 2, [0, 1, 0]],
+    ['l28', 7, 4, [2, 1, 1, 0]],
+    ['l29', 4, 3, [1, 2, 2]],
+    ['l29', 3, 4, [2, 1, 4]],
+    ['l30', 1, 1, [4, 3, 2, 2]],
+    ['l31', 4, 4, [2, 2, 1, 0]],
+    ['l33', 3, 3, [0, 0, 2, 1]],
+    ['l34', 6, 2, [2, 2, 1, 3]],
+    ['l34', 4, 3, [2, 1, 1, 0]],
+    ['l35', 6, 2, [2, 2, 1, 6]],
+    ['l35', 4, 3, [3, 2, 1, 0]]
   ];
   for (const [id, r, c, counts] of examples) {
     counts.forEach((expected, i) => {
@@ -114,4 +140,35 @@ test('练习棋形符合禁着、打劫、真眼和贴目讲解', () => {
   const score = replay('l24').estimateTerritory();
   assert.equal(score.bScore, 41);
   assert.equal(score.wScore, 45.5);
+});
+
+test('小测的其他走法也能在对应棋盘上重现', () => {
+  function play(id, count, moves) {
+    const game = replay(id, count);
+    for (const [r, c] of moves) assert.ok(game.play(r, c).ok, id);
+    return game;
+  }
+  // 反向打吃让白棋逃到中央，立刻就有三口气。
+  const chase = play('l28', 0, [[8, 4], [6, 4]]);
+  assert.equal(chase.getGroup(7, 4).liberties.size, 3);
+  // 直四改从另一边隔开，依然可提子做两眼。
+  const eyes = play('l30', 0, [[0, 4], [0, 3], [0, 2]]);
+  for (const c of [3, 5]) assert.equal(eyes.isLegal(0, c).ok, false);
+  // 枷的另一条逃跑路线一样会被吃。
+  const net = play('l31', 1, [[4, 5], [5, 4]]);
+  assert.equal(net.board[4][4], 0);
+  assert.equal(net.board[4][5], 0);
+  // 尖和跳并不直接连接，竹节形从另一边应也可以连上。
+  const jump = replay('l32');
+  for (const pos of [[6, 2], [5, 3], [3, 3]]) assert.equal(jump.getGroup(...pos).stones.length, 1);
+  const bridge = play('l33', 1, [[4, 3], [3, 3]]);
+  assert.equal(bridge.getGroup(3, 2).stones.length, 5);
+  // 对杀先填公气会被提掉，双活中哪一方先填都会被提。
+  const race = play('l34', 0, [[5, 3], [6, 5]]);
+  assert.equal(race.board[6][2], 0);
+  for (const color of [1, 2]) {
+    const seki = replay('l35', 1);
+    assert.ok(seki.play(5, 5, color).ok);
+    assert.ok(seki.play(5, 3).captured.length > 1);
+  }
 });
