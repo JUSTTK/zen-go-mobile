@@ -31,7 +31,7 @@ function dailyPractice(puzzles, progress, date = new Date()) {
 }
 
 // Both study modes use the same rules and coordinates as a live game.
-function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, sound, cue, toast, revealFeedback }) {
+function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, sound, cue, toast, revealFeedback, puzzleAI }) {
   const puzzles = window.ZEN_PUZZLES;
   const lessons = window.ZEN_LESSONS;
   const add = (list, id) => { if (!list.includes(id)) list.push(id); };
@@ -39,6 +39,16 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
   const position = ([r,c]) => coordStr(r, c, 9);
   const pad = n => String(n).padStart(2, '0');
   const mobile = matchMedia('(max-width:820px), (max-width:1100px) and (max-aspect-ratio:7/8)');
+  const landscape = matchMedia('(min-width:560px) and (max-height:550px)');
+  // On short screens, another row below the board pushes the trial controls
+  // off screen. In two-column layouts keep them with the move explanations.
+  function placeTrialControls() {
+    const panel = $('pzSandbox');
+    if (mobile.matches && !landscape.matches) {
+      if (panel.previousElementSibling !== $('puzzleActions')) $('puzzleActions').after(panel);
+    } else if (panel.nextElementSibling !== $('pzFeedback')) $('pzFeedback').before(panel);
+  }
+  placeTrialControls();
   let filter = 'all', dailyMode = false, replay = null;
   const daily = () => {
     const selection = dailyPractice(puzzles,progress);
@@ -121,7 +131,10 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
     } else if (e.target.closest('[data-fold]')) closeLibrary();
   },true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLibrary(); });
-  window.addEventListener('resize', () => { if (!mobile.matches) closeLibrary(); });
+  window.addEventListener('resize', () => {
+    placeTrialControls();
+    if (!mobile.matches) closeLibrary();
+  });
 
   function matches(p) {
     if (dailyMode) return daily().ids.includes(p.id);
@@ -299,6 +312,8 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
     }
     reset() {
       clearTimeout(this.reply);
+      this.rounds = [];
+      this.branch = -1;
       if (!this.isPuzzle) $('lessonTask').textContent = this.item.tip;
       this.board.reset(9);
       for (const [r,c] of this.item.black) this.board.board[r][c] = 1;
@@ -311,11 +326,12 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
       this.demoMode = false;
       this.resetHint();
       this.demo.innerHTML = goIcon('play') + '演示';
-      this.tell(this.isPuzzle ? '点棋子可以数气。需要时点“提示”找落点。' : '试一试 · ' + this.item.tip, false, false);
+      this.tell(this.isPuzzle ? '可自由试下，白棋会应对。点棋子数气。' : '试一试 · ' + this.item.tip, false, false);
       this.message.classList.add('initial');
       this.draw();
     }
     draw() {
+      if (this.isPuzzle) this.updatePuzzleControls();
       if (!this.canvas.clientWidth) return;
       this.renderer.resize();
       this.renderer.render(this.board, { highlight: this.marker });
@@ -355,44 +371,58 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
       if (mobile.matches) window.scrollTo(0,0);
     }
     resetHint() {
-      this.clue = false;
+      this.clue = null;
       this.marker = null;
       this.hint.disabled = false;
       this.hint.innerHTML = goIcon('bulb') + '提示';
     }
     showHint() {
       if (this.busy) return;
+      if (this.isPuzzle && this.finished) return this.tryFurther();
       this.renderer.group = null;
-      const [r,c] = this.lines[0][this.step];
       if (this.marker) {
         this.resetHint();
         this.tell('轮到黑棋，试着自己找一找。');
-      } else if (!this.clue && this.isPuzzle) {
-        this.clue = true;
-        this.hint.innerHTML = goIcon('target') + '标位置';
-        this.tell(this.instruction() + ' 还没找到？点“标位置”。');
       } else {
-        this.marker = {r,c};
-        this.hint.innerHTML = goIcon('close') + '收起';
-        this.tell(this.instruction() + ' 试试 ' + position([r,c]) + '。');
+        const tip = this.clue || this.suggestion();
+        if (tip.pass) this.tell(tip.note + ' 可以试试“停一手”。');
+        else if (this.isPuzzle && !this.clue) {
+          this.clue = tip;
+          this.hint.innerHTML = goIcon('target') + '标位置';
+          this.tell(tip.note + ' 还没找到？点“标位置”。');
+        } else {
+          this.marker = {r:tip.r,c:tip.c};
+          this.hint.innerHTML = goIcon('close') + '收起';
+          this.tell(tip.note + ' 试试 ' + position([tip.r,tip.c]) + '。');
+        }
       }
       this.draw();
+    }
+    suggestion() {
+      if (this.branch >= 0) return puzzleAI.hint(this.board,this.item);
+      const [r,c] = this.lines[0][this.step];
+      return {r,c,note:this.instruction()};
     }
     instruction() {
       if (this.isPuzzle) return this.item.hints[this.step / 2];
       return this.step === 0 ? this.item.tip : this.item.followups[this.step / 2 - 1];
     }
-    playStep() {
+    playStep(move) {
       this.renderer.group = null;
-      const [r,c] = this.lines[0][this.step];
+      const [r,c] = move ? [move.r,move.c] : this.lines[0][this.step];
       const color = this.board.turn;
-      const result = this.board.play(r,c,color);
+      const result = move?.pass ? this.board.pass() : this.board.play(r,c,color);
       if (!result.ok) throw Error(this.item.id + ': ' + result.reason);
-      if (this.canvas.clientWidth) sound(r,c,9,result.captured.length);
+      if (this.canvas.clientWidth) {
+        if (move?.pass) cue('pass');
+        else sound(r,c,9,result.captured.length);
+      }
       this.marker = null;
-      const note = (color === 1 ? '黑 ' : '白 ') + position([r,c]) + ' · ' + this.item.steps[this.step++];
+      const point = move?.pass ? '停一手' : position([r,c]);
+      const note = (color === 1 ? '黑 ' : '白 ') + point + ' · ' + (move ? move.note : this.item.steps[this.step]);
+      this.step++;
       this.draw();
-      this.renderer.animateMove(r,c,color,result.captured);
+      if (!move?.pass) this.renderer.animateMove(r,c,color,result.captured);
       return note;
     }
     demonstrate(backTo) {
@@ -413,32 +443,127 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
           }
         }
       }
-      const note = this.playStep();
+      this.showDemoStep(this.playStep());
+    }
+    showDemoStep(note) {
       const total = this.lines[0].length;
       const finished = this.step === total;
       this.hint.innerHTML = goIcon('back') + '上一步';
       this.demo.innerHTML = goIcon(finished ? 'reset' : 'next') + (finished ? '重播' : '下一手');
       if (!this.isPuzzle) $('lessonTask').textContent = '示范 ' + this.step + ' / ' + total + '　' + note;
       this.tell('示范 ' + this.step + '/' + total + '　' + note +
-        (finished ? '\n' + (this.isPuzzle ? this.item.winMsg + ' 点“重试”自己下一遍。' : '点“重置”自己下一遍，也可以做课后小测。') : ''));
+        (finished ? '\n' + (this.isPuzzle ? this.item.winMsg + ' 点“继续下”试后续，或“重试”自己解题。' : '点“重置”自己下一遍，也可以做课后小测。') : ''));
+    }
+    get finished() {
+      return this.branch < 0 && this.step === this.lines[0].length;
+    }
+    updatePuzzleControls() {
+      const undo = $('btnPzUndo');
+      const afterDemo = this.demoMode && this.finished;
+      $('btnExplore').hidden = this.demoMode || this.busy || this.finished || this.branch >= 0;
+      undo.disabled = !afterDemo && !this.rounds.length;
+      undo.innerHTML = afterDemo ? goIcon('play') + '继续下' : goIcon('undo') + '悔棋';
+      if (!this.demoMode && this.finished) this.hint.innerHTML = goIcon('play') + '继续下';
+      $('pzSandbox').hidden = this.branch < 0;
+      $('pzDesc').hidden = this.branch >= 0;
+      if (this.branch < 0) return;
+      const origin = this.rounds[this.branch];
+      undo.disabled = this.step === origin.step;
+      $('pzSandboxLabel').textContent = this.board.over ? '试下结束' :
+        this.busy ? '白棋思考中…' : '自由试下 · ' + (this.step - origin.step) + ' 手';
+      $('btnPzPass').disabled = this.busy || this.board.over;
+      $('btnPzReturn').innerHTML = goIcon('reset') + (origin.demoMode ? '回到演示' :
+        origin.step === origin.lines[0].length ? '回到解答' : '回到题解');
+    }
+    // Checkpoint before the player's move. One undo restores the entire
+    // exchange, including any captures, a ko ban and still-valid solutions.
+    remember() {
+      this.rounds.push({board:this.board.clone(),step:this.step,lines:this.lines,demoMode:this.demoMode});
+    }
+    rewind(index) {
+      if (!this.rounds[index]) return;
+      clearTimeout(this.reply);
+      const returning = index === this.branch;
+      if (returning) this.branch = -1;
+      Object.assign(this,this.rounds[index]);
+      this.rounds.length = index;
+      this.busy = false;
+      this.renderer.group = null;
+      this.resetHint();
+      this.draw();
+      cue('undo');
+      if (this.demoMode) {
+        const point = this.lines[0][this.step-1];
+        this.showDemoStep('黑 ' + position(point) + ' · ' + this.item.steps[this.step-1]);
+      } else if (this.finished) {
+        this.tell('答对了！' + this.item.winMsg + ' 点“继续下”试试后续。');
+        this.message.classList.add('success');
+      } else if (returning) this.tell('已回到题解。' + (this.manualTrial ? '轮到黑棋。' : this.step ? this.instruction() : this.item.failMsg));
+      else this.tell('已悔棋。轮到黑棋，换个点试试。');
+    }
+    beginTrial(manual = false) {
+      this.branch = this.rounds.length;
+      this.manualTrial = manual;
+      this.remember();
+      this.demoMode = false;
+      this.renderer.group = null;
+      this.demo.innerHTML = goIcon('play') + '演示';
+      this.resetHint();
+      if (manual) {
+        this.draw();
+        this.tell('你执黑，白棋由 AI 应对。试下不计入通关或错题，点“回到题解”继续答题。');
+      }
+    }
+    // Departing from the recorded lines starts a live variation. Free play
+    // never advances the puzzle or daily checklist, even after a capture.
+    tryFurther(move) {
+      if (this.busy || this.board.over) return;
+      const starting = this.branch < 0;
+      const exploring = starting && !this.finished;
+      if (exploring && !progress.solvedPuzzles.includes(this.item.id)) {
+        add(progress.wrongPuzzles,this.item.id);
+        save();
+        renderPuzzles();
+      }
+      if (starting) this.beginTrial();
+      else {
+        this.remember();
+        this.resetHint();
+      }
+      this.busy = true;
+      this.hint.disabled = true;
+      this.updatePuzzleControls();
+      const black = move ? this.playStep(move) : '';
+      const finish = () => {
+        const white = this.board.over ? '' : this.playStep(puzzleAI.reply(this.board,this.item));
+        this.busy = false;
+        this.hint.disabled = this.board.over;
+        this.updatePuzzleControls();
+        const help = this.board.over ? '双方都停了一手。可悔棋或返回。' :
+          exploring ? '这条路线在题解之外，可继续试下或回到题解。' : '轮到黑棋。';
+        this.tell([black,white,help].filter(Boolean).join('\n'));
+      };
+      if (this.board.over) finish();
+      else {
+        this.tell(black || '题解结束，看看白棋会怎么应。');
+        this.reply = setTimeout(finish,540);
+      }
     }
     tryMove({r,c}) {
+      if (this.isPuzzle && this.finished) return this.tryFurther();
       if (this.demoMode) return toast('想自己下？点“' + (this.isPuzzle ? '重试' : '重置') + '”再开始。');
       if (this.busy) return;
+      if (this.board.over) return this.tell('试下结束。可悔棋或返回。');
       const check = this.board.isLegal(r,c);
       if (!check.ok) return this.tell(check.reason,true);
-      const lines = this.lines.filter(line => line[this.step][0] === r && line[this.step][1] === c);
+      const lines = this.branch >= 0 ? [] : this.lines.filter(line => line[this.step][0] === r && line[this.step][1] === c);
       if (!lines.length) {
+        if (this.isPuzzle) return this.tryFurther({r,c,note:puzzleAI.comment(this.board,this.item,r,c)});
         cue('retry');
-        if (this.isPuzzle) {
-          add(progress.wrongPuzzles,this.item.id);
-          save();
-          renderPuzzles();
-        }
-        const help = this.step ? this.instruction() :
-          this.isPuzzle ? this.item.failMsg : '这个点可以下。跟着本课练一练。' + this.item.tip;
+        const help = this.step ? this.instruction() : '这个点可以下。跟着本课练一练。' + this.item.tip;
         return this.tell(position([r,c]) + ' · ' + help, true);
       }
+      if (this.isPuzzle) this.remember();
       this.lines = lines;
       this.busy = true;
       this.resetHint();
@@ -470,7 +595,7 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
           if (this.canvas.clientWidth) cue(dailyMode && currentSet().done.length === 3 ? 'complete' : 'correct');
           save();
           renderPuzzles();
-          this.tell('答对了！' + this.item.winMsg);
+          this.tell('答对了！' + this.item.winMsg + ' 点“继续下”试试后续。');
           this.message.classList.add('success');
         } else if (finished) {
           this.tell(text + '\n练习完成，做道小测巩固一下吧。');
@@ -481,7 +606,8 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
           if (!this.isPuzzle) $('lessonTask').textContent = next;
           this.tell(text + '\n' + next);
         }
-        this.hint.disabled = this.busy = finished;
+        this.hint.disabled = this.busy = finished && !this.isPuzzle;
+        if (this.isPuzzle) this.updatePuzzleControls();
       };
       if (this.step === this.lines[0].length) reply();
       else {
@@ -493,6 +619,10 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
 
   const puzzle = new Session(true);
   const lesson = new Session(false);
+  $('btnExplore').onclick = () => puzzle.beginTrial(true);
+  $('btnPzUndo').onclick = () => puzzle.demoMode ? puzzle.tryFurther() : puzzle.rewind(puzzle.rounds.length-1);
+  $('btnPzReturn').onclick = () => puzzle.rewind(puzzle.branch);
+  $('btnPzPass').onclick = () => puzzle.tryFurther({pass:true,note:'让白棋先走。'});
   $('bookmark').onclick = () => {
     const list = progress.favorites;
     const id = puzzle.item.id;

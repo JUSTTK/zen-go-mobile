@@ -920,7 +920,7 @@ function createGoCore() {
       `${action}向中腹展开，单子有 ${libs} 气。留意周围的联络与分断。`);
   }
 
-  return { GoEngine, EMPTY, BLACK, WHITE, COLS, coordStr, getStarPoints, evaluateMoveCandidate, getTopRecommendations, buildTeachingExplanation, chooseAIMove, analyzePosition };
+  return { GoEngine, EMPTY, BLACK, WHITE, COLS, coordStr, getStarPoints, emptyCorners, evaluateMoveCandidate, getTopRecommendations, buildTeachingExplanation, chooseAIMove, analyzePosition };
 }
 
 if (typeof module !== 'undefined') module.exports = createGoCore();

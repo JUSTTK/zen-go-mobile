@@ -563,3 +563,113 @@ button.switch:not(.on):not(:disabled):hover { background:#88928c }
   .focused #mobileTurn { display:none }
   #exitLine .icon { display:none }
 }
+
+/* Puzzle moves and free exploration */
+#puzzleActions { grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px }
+#puzzleActions button { min-width:0; padding-inline:3px; gap:4px; white-space:nowrap }
+#pzSandbox { display:flex; gap:6px; align-items:center; margin-top:10px; padding:6px 9px 6px 14px; border-radius:12px; background:var(--soft); color:var(--accent); border:1px solid var(--line) }
+#pzSandboxLabel { margin-right:auto; font-weight:650; font-size:14px }
+#pzSandbox button { font-size:14px; min-height:37px; padding:5px 10px; white-space:nowrap }
+#btnPzReturn { background:var(--paper); font-weight:650 }
+#btnPzReturn .icon { width:16px }
+#pzFeedback { overflow-wrap:anywhere }
+.training-links { display:flex; gap:8px; align-items:stretch; margin-top:12px }
+.training-links .daily { flex:1; margin-top:0; gap:6px; padding-inline:10px }
+#btnExplore { background:var(--warm); color:var(--alert); padding:6px 10px; white-space:nowrap; gap:5px }
+#btnExplore .icon { width:16px }
+#btnExplore:not([hidden]) + .daily > span:last-child { display:none }
+.study-text #pzSandbox { padding:5px 8px; margin-bottom:10px }
+.study-text #pzSandbox button { padding-inline:6px; font-size:13px }
+.study-text #pzSandboxLabel { font-size:13px }
+@media (max-width:420px), (max-height:550px) {
+  .training-links { margin-top:10px; gap:6px }
+  .training-links .daily,#btnExplore { font-size:13px; padding-inline:8px }
+  .training-links #dailyTrack { gap:4px }
+  #btnExplore:not([hidden]) + .daily > .icon { display:none }
+}
+@media (max-width:500px), (min-width:821px) and (max-width:980px), (max-height:700px) {
+  #puzzleActions { gap:4px }
+  #puzzleActions button { font-size:13px }
+  #puzzleActions button .icon { display:none }
+  #pzSandbox { padding:5px 8px; gap:4px }
+  #pzSandbox button,#pzSandboxLabel { font-size:13px; padding-inline:4px }
+  #btnPzReturn .icon { display:none }
+}
+@media (min-width:560px) and (max-height:550px) {
+  #puzzleActions { gap:2px }
+  #puzzleActions button { font-size:11px; letter-spacing:-.4px; padding:0 }
+  #pzSandbox { padding:4px; margin-top:6px; flex-wrap:wrap }
+  #pzSandbox button,#pzSandboxLabel { font-size:11px; min-height:22px; padding:2px }
+}
+
+/* Guided games and whole-board projections */
+#btnTutor { margin-left:auto; background:var(--warm); color:var(--alert); border-radius:10px; font-size:13px; padding:6px 10px; gap:5px; white-space:nowrap }
+#btnTutor:hover { box-shadow:inset 0 0 0 1px currentColor }
+#btnTutor .icon { width:18px }
+#tutorHelp { margin-top:9px; color:var(--accent); line-height:1.7 }
+#tutorPanel { background:var(--paper); font-size:15px; line-height:1.65 }
+#tutorPanel .card-head { padding-bottom:10px; border-bottom:1px solid var(--line) }
+#tutorStage { font:600 12px/1.5 -apple-system,"Microsoft YaHei",sans-serif; letter-spacing:0; padding:4px 8px; border-radius:7px; color:var(--accent); background:var(--soft) }
+#quitTutor { color:var(--muted); font-size:13px; min-height:33px }
+#tutorPanel h3 { margin:12px 0 5px; line-height:1.5; color:var(--accent); font-size:16px }
+#tutorBody .meta { margin-top:14px }
+.tutor-why { margin:6px 0 12px }
+.tutor-line { display:flex; gap:4px; align-items:center; overflow-x:auto; scrollbar-width:thin; padding:3px }
+.tutor-line button { flex:1 0 auto; gap:4px; background:var(--tint); color:var(--ink); font-size:13px; font-weight:600; min-height:38px; padding-inline:6px }
+.tutor-line button:first-child { background:var(--soft); box-shadow:inset 0 0 0 1px var(--accent); color:var(--accent) }
+.tutor-line .stone { width:14px; height:14px; box-shadow:0 1px 3px #06191050 }
+.tutor-next { margin-top:8px; color:var(--muted); font-size:14px }
+.tutor-actions,.route-options { display:flex; gap:8px; margin-top:14px }
+.tutor-actions button,.route-options button { flex:1; font-size:14px; padding:6px; min-height:42px }
+.tutor-actions button:not(.primary),.route-options button { background:var(--soft); color:var(--accent) }
+#routeMap[aria-pressed=true] { background:var(--jade); color:white }
+#routeBar { background:var(--paper); box-shadow:var(--shadow); border-radius:var(--radius); border:1px solid var(--line); padding:7px 14px 6px }
+#routeBar .row { justify-content:center; gap:12px }
+#routeBar .icon-btn { width:37px; height:37px }
+#routeBar .icon-btn:not(.primary) { background:var(--soft); color:var(--accent) }
+#leaveRoute { margin-right:auto; min-height:36px; color:var(--accent); font-size:14px; font-weight:650; gap:4px }
+#routeCount { margin-left:auto; min-width:78px; text-align:right; font-size:14px; font-weight:650 }
+#routeSlider { width:100%; height:20px; margin:3px 0 0; display:block; accent-color:var(--accent); cursor:pointer }
+#routeJumps { margin-top:14px; display:flex; gap:5px }
+#routeJumps button { border:1px solid var(--line); font-size:13px; flex:auto; min-height:36px }
+#routeJumps button[aria-pressed=true] { color:white; background:var(--jade) }
+#routeNote { min-height:3.3em }
+#routeProgress { padding-top:10px; margin-top:10px; border-top:1px dashed var(--line) }
+@media (max-width:699px), (max-height:700px) {
+  #tutorPanel { font-size:14px }
+  #tutorPanel .card-head { padding-bottom:5px }
+  #tutorPanel h3 { font-size:15px; margin:8px 0 3px }
+  .tutor-why { margin:4px 0 8px }
+  #tutorBody { display:flex; flex-direction:column }
+  .tutor-next { margin-top:8px; font-size:13px; order:1 }
+  .tutor-line { gap:3px }
+  .tutor-line button { font-size:12px; min-height:35px; padding-inline:4px; gap:3px }
+  .tutor-line .stone { width:12px; height:12px }
+  .tutor-actions,.route-options { margin-top:10px }
+  #routeJumps { margin-top:9px }
+  #routeBar { padding:4px 9px }
+  #routeBar .row { gap:6px }
+  #routeCount { min-width:70px; font-size:13px }
+}
+@media (max-width:380px), (min-width:560px) and (max-height:550px) {
+  #coachCard .card-head { gap:5px }
+  #btnTutor { padding:6px; font-size:12px }
+  #btnTutor .icon,#leaveRoute .icon { display:none }
+  #coachCard .card-head h2 { gap:3px; font-size:15px }
+  #coachCard .mode select { padding-left:6px; padding-right:23px; font-size:12px }
+  #routeBar .row { gap:3px }
+  #routeBar .icon-btn { width:33px; height:33px }
+  .tutor-line { display:grid; grid-template-columns:repeat(3,1fr) }
+}
+@media (min-width:560px) and (max-height:550px) {
+  #routeBar { padding:2px 3px }
+  #routeBar .icon-btn { width:26px; height:26px }
+  #routeSlider { height:13px; margin-top:1px }
+  #leaveRoute,#routeCount { font-size:10px; min-height:25px; min-width:0 }
+  #routeBar .icon { width:16px }
+  .study-text #pzSandbox { order:-2; margin:0 0 6px }
+  #view-play:has(#routeBar:not([hidden])) .board-col { top:0 }
+  #view-play:has(#routeBar:not([hidden])) .player .stone { display:none }
+  #view-play:has(#routeBar:not([hidden])) .player-name,
+  #view-play:has(#routeBar:not([hidden])) #moveCounter { font-size:11px; white-space:nowrap }
+}

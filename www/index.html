@@ -71,6 +71,16 @@
             <b id="lineCount"></b>
             <button class="icon-btn" id="lineNext" data-icon="next" aria-label="预演下一步"></button>
           </div>
+          <div id="routeBar" hidden>
+            <div class="row">
+              <button id="leaveRoute" data-icon="back">返回原局</button>
+              <button id="routePrev" class="icon-btn" data-icon="back" aria-label="推演上一手"></button>
+              <button id="autoRoute" class="icon-btn primary" aria-label="自动播放"></button>
+              <button id="routeNext" class="icon-btn" data-icon="next" aria-label="推演下一手"></button>
+              <output for="routeSlider" id="routeCount"></output>
+            </div>
+            <input id="routeSlider" type="range" min="0" value="0" aria-label="查看推演手数">
+          </div>
         </div>
       </div>
 
@@ -90,9 +100,27 @@
           </div>
         </div>
 
-        <div class="card coach">
+        <section class="card coach" id="tutorPanel" aria-label="AI 教学" hidden>
+          <div class="card-head">
+            <h2 data-icon="tutor">AI 教学<span id="tutorStage"></span></h2>
+            <button id="quitTutor" class="text-btn">退出教学</button>
+          </div>
+          <div id="tutorBody" aria-live="polite"></div>
+          <div id="routeBody" hidden>
+            <div id="routeJumps" aria-label="推演阶段"></div>
+            <h3 id="routeTitle"></h3>
+            <p id="routeNote"></p>
+            <div id="routeProgress" class="meta" role="status"></div>
+            <div class="route-options">
+              <button id="routeMap" aria-pressed="false" data-icon="chart">看地盘</button>
+              <button id="routeSpeed" aria-label="切换播放速度">1 倍速</button>
+            </div>
+          </div>
+        </section>
+        <div class="card coach" id="coachCard">
           <div class="card-head">
             <h2 data-icon="feather"><span id="coachTitle">每手讲解</span></h2>
+            <button id="btnTutor" data-icon="tutor">AI 教学</button>
             <label class="mode" data-icon="down">
               <select id="selTeachMode" aria-label="选择讲解方式">
                 <option value="beginner">新手白话</option>
@@ -109,7 +137,7 @@
           </div>
         </div>
 
-        <div class="card history">
+        <div class="card history" id="historyCard">
           <div class="card-head">
             <h2 data-icon="history">棋局回放</h2>
             <button class="text-btn" id="resumeEnd" data-icon="end" hidden>回到最新</button>
@@ -141,11 +169,17 @@
           </div>
         </div>
         <div class="board-stage"><canvas id="tsumegoCanvas" aria-label="死活题棋盘，执黑作答"></canvas></div>
-        <div class="study-actions">
+        <div class="study-actions" id="puzzleActions">
+          <button class="mini-btn" id="btnPzUndo" data-icon="undo" disabled>悔棋</button>
           <button class="mini-btn" id="btnPzRetry" data-icon="reset">重试</button>
           <button class="mini-btn" id="btnPzHint" data-icon="bulb">提示</button>
           <button class="mini-btn" id="btnPzAnswer" data-icon="play">演示</button>
           <button class="mini-btn primary" id="btnPzNext">下一题</button>
+        </div>
+        <div id="pzSandbox" hidden>
+          <span id="pzSandboxLabel" role="status"></span>
+          <button id="btnPzPass">停一手</button>
+          <button id="btnPzReturn" data-icon="reset">回到题解</button>
         </div>
       </div>
       <aside class="side-col">
@@ -154,10 +188,13 @@
           <div class="study-text">
             <p id="pzDesc"></p>
             <div class="feedback" id="pzFeedback" role="status"></div>
-            <button class="daily" id="dailyStart" data-icon="day">
-              <span id="dailyLabel"></span><span id="dailyTrack"></span>
-              <span data-icon="next"></span>
-            </button>
+            <div class="training-links">
+              <button id="btnExplore" class="text-btn" data-icon="branch" hidden>自由试下</button>
+              <button class="daily" id="dailyStart" data-icon="day">
+                <span id="dailyLabel"></span><span id="dailyTrack"></span>
+                <span data-icon="next"></span>
+              </button>
+            </div>
           </div>
         </div>
         <div class="card library" id="puzzles">
@@ -247,8 +284,10 @@
       <span class="form-label">对弈模式</span>
       <div class="seg-group" id="segMode">
         <button class="seg-btn active" data-val="ai">人机对弈</button>
+        <button class="seg-btn" data-val="tutor">AI 教学</button>
         <button class="seg-btn" data-val="local">同屏双人</button>
       </div>
+      <p class="meta" id="tutorHelp" hidden>每回合先看全局，再听 AI 讲下一手。也可以点自己想下的位置，推演双方会怎么走。</p>
     </div>
     <div class="form-row">
       <span class="form-label">棋盘规格</span>
@@ -393,7 +432,10 @@
 <script src="icons.js"></script>
 <script src="audio.js"></script>
 <script src="engine.js"></script>
+<script src="tutor.js"></script>
+<script src="teaching.js"></script>
 <script src="analysis.js"></script>
+<script src="puzzle-ai.js"></script>
 <script src="puzzles.js"></script>
 <script src="lessons.js"></script>
 <script src="study.js"></script>
@@ -738,7 +780,15 @@
           if (engine.board[r][c] === EMPTY) continue;
           const j = this.getJitter(r, c);
           ctx.fillStyle = engine.board[r][c] === BLACK ? '#f2ece1' : '#24201b';
-          ctx.fillText(String(opts.moveNumbers[key]), pad + c * cell + j.dx, pad + r * cell + j.dy + 0.5);
+          const x = pad + c * cell + j.dx, y = pad + r * cell + j.dy;
+          ctx.fillText(String(opts.moveNumbers[key]), x, y + 0.5, stoneR * 1.55);
+          if (opts.currentPly === opts.moveNumbers[key]) {
+            ctx.strokeStyle = ctx.fillStyle;
+            ctx.lineWidth = Math.max(1,cell * .035);
+            ctx.beginPath();
+            ctx.arc(x,y,stoneR * .82,0,Math.PI * 2);
+            ctx.stroke();
+          }
         }
       } else if (engine.lastMove && !engine.lastMove.pass) {
         const { r, c, color } = engine.lastMove;
@@ -931,7 +981,7 @@
   const matchKey = STORAGE_KEY + '_match';
   function saveMatch() {
     try {
-      if (!gameCounted) {
+      if (!gameCounted && gameConfig.mode !== 'tutor') {
         localStorage.removeItem(matchKey);
         return;
       }
@@ -954,7 +1004,7 @@
       const data = JSON.parse(localStorage.getItem(matchKey));
       if (!data) return false;
       const {size,mode,diff,playerColor} = data.gameConfig;
-      if (![9,13,19].includes(size) || !['local','ai'].includes(mode) ||
+      if (![9,13,19].includes(size) || !['local','ai','tutor'].includes(mode) ||
           ![1,2,3,4,5].includes(diff) || ![BLACK,WHITE].includes(playerColor)) return false;
       const rebuilt = [];
       engine.reset(size);
@@ -982,7 +1032,7 @@
       Object.assign(gameConfig,{mode,size,diff,playerColor});
       branches = rebuilt;
       activeBranchIdx = data.activeBranchIdx;
-      gameCounted = true;
+      gameCounted = branches.some(line => line.length > 1);
       mainRenderer.resize();
       seek(data.currentStep);
       return true;
@@ -994,6 +1044,7 @@
   let gameCounted = false;
 
   function clearSelection() {
+    if (tutor.view) tutor.discard();
     if (loadingHints) cancelThinking();
     variation = null;
     selectedHint = 0;
@@ -1004,6 +1055,7 @@
   }
 
   function previewPoint(r,c) {
+    if (gameConfig.mode === 'tutor') showTerritory = false;
     const previous = cachedHints.length ? {moves:cachedHints, index:selectedHint} : pendingMove?.previous;
     clearSelection();
     pendingMove = {r,c,previous};
@@ -1022,6 +1074,8 @@
   }
 
   function initNewGame() {
+    tutor.discard();
+    if (gameConfig.mode === 'tutor') setFocusMode(false);
     window.scrollTo(0,0);
     cancelThinking();
     gameCounted = false;
@@ -1038,11 +1092,18 @@
   }
 
   function isComputerTurn() {
-    return gameConfig.mode === 'ai' && engine.turn !== gameConfig.playerColor && !engine.over;
+    return gameConfig.mode !== 'local' && engine.turn !== gameConfig.playerColor && !engine.over;
   }
 
   function drawBoard() {
     if (!mainCanvas.clientWidth) return;
+    if (tutor.view) {
+      const {board,map,numbers,step} = tutor.view;
+      mainRenderer.group = null;
+      mainRenderer.render(board,{territoryMap:map ? board.estimateTerritory().map : null,
+        moveNumbers:numbers,currentPly:step,variation:true});
+      return;
+    }
     if (variation) {
       mainRenderer.render(variation.board,{moveNumbers:variation.moveNumbers,variation:true});
       return;
@@ -1055,7 +1116,7 @@
       }
     }
     mainRenderer.render(engine, {
-      hints: cachedHints, selectedHint,
+      hints: cachedHints, selectedHint, highlight:mainRenderer.group ? null : tutor.marker,
       territoryMap: showTerritory ? estimate.map : null,
       moveNumbers, pending: pendingMove, hover: hoverPt
     });
@@ -1072,7 +1133,10 @@
     if (overflow <= 0 || boardTop <= 7) return;
     // Keep the controls in view without leaving half a toolbar on screen.
     const header = document.querySelector('.topbar').getBoundingClientRect().bottom;
-    const distance = Math.min(boardTop - 7, Math.max(header,overflow));
+    let distance = Math.min(boardTop - 7, Math.max(header,overflow));
+    if (target.closest('#tutorPanel') && distance > document.querySelector('.players-bar').getBoundingClientRect().top) {
+      distance = boardTop - 7;
+    }
     window.scrollBy(0,Math.ceil(distance));
   }
 
@@ -1206,7 +1270,7 @@
     } else if (!silent) {
       const current = br[currentStep];
       // Keep the player's move visible when the quick AI reply arrives.
-      const replied = gameConfig.mode === 'ai' && current.move.color !== gameConfig.playerColor && currentStep > 1;
+      const replied = gameConfig.mode !== 'local' && current.move.color !== gameConfig.playerColor && currentStep > 1;
       const start = replied ? currentStep - 1 : currentStep;
       for (let i = start; i <= currentStep; i++) {
         const {move,teach,over} = br[i];
@@ -1252,27 +1316,51 @@
     };
   }
 
+  function changeTeaching(enabled) {
+    clearSelection();
+    showTerritory = false;
+    gameConfig.mode = enabled ? 'tutor' : 'ai';
+    saveMatch();
+    syncPlayUI();
+  }
+  const tutor = createTeaching({
+    $, core, engine, drawBoard, refresh:syncPlayUI, select:previewPoint,
+    exit:() => changeTeaching(false), reveal:el => revealFeedback(el,mainCanvas)
+  });
+  $('btnTutor').onclick = () => changeTeaching(true);
+
   function syncPlayUI() {
     const br = branches[activeBranchIdx];
-    const isAI = gameConfig.mode === 'ai';
+    const isAI = gameConfig.mode !== 'local';
     const inHistory = currentStep < br.length - 1;
     const computer = isComputerTurn();
     const blocked = engine.over || computer;
     const color = engine.turn === BLACK ? '黑棋' : '白棋';
-    const title = variation ? '变化预演' : engine.over ? '对局结束' : computer ? (inHistory ? '回看棋局' : 'AI 思考中') :
+    const teaching = gameConfig.mode === 'tutor';
+    const coaching = teaching && !blocked && !showHints && !showTerritory &&
+      !document.body.classList.contains('focused') && !!mainCanvas.clientWidth;
+    tutor.sync(coaching,br[currentStep],pendingMove);
+    const tour = tutor.view;
+    const display = tour?.board || variation?.board || engine;
+    $('routeBar').hidden = !tour;
+    $('coachCard').hidden = !!tour || (coaching && (!currentStep || !!pendingMove));
+    $('btnTutor').hidden = !isAI || teaching || blocked || !!variation || !!pendingMove;
+    $('historyCard').hidden = !!tour;
+    $('btnFocus').disabled = !!tour;
+    const title = tour ? '全局推演' : variation ? '变化预演' : engine.over ? '对局结束' : computer ? (inHistory ? '回看棋局' : 'AI 思考中') :
       isAI ? '轮到你落子' : '轮到' + color;
     $('nameBlack').textContent = '黑棋' + (isAI ? gameConfig.playerColor === BLACK ? ' · 你' : ' · AI' : '');
     $('nameWhite').textContent = '白棋' + (isAI ? gameConfig.playerColor === WHITE ? ' · 你' : ' · AI' : '');
-    $('capBlack').textContent = (variation?.board || engine).captures[BLACK];
-    $('capWhite').textContent = (variation?.board || engine).captures[WHITE];
-    $('moveCounter').textContent = '第 ' + currentStep + ' 手';
-    $('gameTag').textContent = engine.size + ' 路棋盘  ·  ' + (isAI ? diffNames[gameConfig.diff] + ' AI' : '双人对弈');
+    $('capBlack').textContent = display.captures[BLACK];
+    $('capWhite').textContent = display.captures[WHITE];
+    $('moveCounter').textContent = tour ? '推演第 ' + tour.step + ' 手' : '第 ' + currentStep + ' 手';
+    $('gameTag').textContent = engine.size + ' 路棋盘  ·  ' + (tour ? '原局未改变' : teaching ? 'AI 教学 · ' + diffNames[gameConfig.diff] : isAI ? diffNames[gameConfig.diff] + ' AI' : '双人对弈');
     $('turnTitle').textContent = title;
     $('mobileTurn').textContent = title;
     $('turnTitle').classList.toggle('thinking',computer && !inHistory);
-    $('miniGameTag').textContent = engine.size + ' 路 · ' + (isAI ? diffNames[gameConfig.diff] : '双人');
+    $('miniGameTag').textContent = engine.size + ' 路 · ' + (teaching ? 'AI 教学' : isAI ? diffNames[gameConfig.diff] : '双人');
     $('resumeEnd').hidden = !inHistory;
-    mainCanvas.classList.toggle('drag-board',engine.size > 9 && prefs.confirmMove && !blocked && !variation);
+    mainCanvas.classList.toggle('drag-board',engine.size > 9 && (prefs.confirmMove || teaching) && !blocked && !variation && !tour);
     $('variationBar').hidden = !variation;
     if (variation) {
       const {step,pv} = variation;
@@ -1281,8 +1369,8 @@
       $('lineNext').disabled = step === pv.length;
       $('moveCounter').textContent = '预演第 ' + step + ' 手';
     }
-    $('pillBlack').classList.toggle('turn', !engine.over && (variation?.board || engine).turn === BLACK);
-    $('pillWhite').classList.toggle('turn', !engine.over && (variation?.board || engine).turn === WHITE);
+    $('pillBlack').classList.toggle('turn', !display.over && display.turn === BLACK);
+    $('pillWhite').classList.toggle('turn', !display.over && display.turn === WHITE);
     $('btnScoreEnd').disabled = (computer && !inHistory) || !!variation;
     $('btnPass').disabled = blocked;
     $('btnUndo').disabled = !currentStep || (isAI && gameConfig.playerColor === WHITE && currentStep === 1);
@@ -1291,10 +1379,15 @@
     $('btnHint').setAttribute('aria-pressed',showHints);
     $('btnTerritory').classList.toggle('active',showTerritory);
     $('btnTerritory').setAttribute('aria-pressed',showTerritory);
-    $('confirmBar').hidden = !pendingMove;
-    document.querySelector('.action-bar').hidden = !!pendingMove || !!variation;
+    $('confirmBar').hidden = !pendingMove || !!tour;
+    document.querySelector('.action-bar').hidden = !!pendingMove || !!variation || !!tour;
     if (pendingMove) $('confirmCoord').textContent = color + ' ' + coordStr(pendingMove.r,pendingMove.c,engine.size);
 
+    if (tour) {
+      $('winrateWrap').hidden = true;
+      drawBoard();
+      return;
+    }
     estimate = engine.estimateTerritory();
     const rate = br[currentStep].winRateB;
     $('winrateWrap').hidden = !prefs.winrate || !!variation;
@@ -1351,7 +1444,13 @@
       persistAll();
     }
     clearSelection();
+    if (gameConfig.mode === 'tutor') showTerritory = false;
     const snap = makeSnapshot(engine,move,ev,engine.estimateTerritory().winRateB);
+    // Compare only a line the learner saw, and keep it out of the saved game.
+    if (gameConfig.mode === 'tutor') {
+      if (move.color === gameConfig.playerColor) snap.prediction = tutor.expectedReply(move);
+      else snap.expected = br[currentStep].prediction;
+    }
     snap.alternative = suggestion;
     branches[activeBranchIdx].push(snap);
     currentStep++;
@@ -1359,7 +1458,7 @@
     syncPlayUI();
     if (engine.over) openReviewModal();
     else if (isComputerTurn()) triggerAIMove();
-    else revealFeedback($('teachContent'),mainCanvas);
+    else if (gameConfig.mode !== 'tutor') revealFeedback($('teachContent'),mainCanvas);
   }
 
   function commitMove(r,c,isPlayer = true) {
@@ -1368,7 +1467,7 @@
     const ev = evaluatedPoint(r,c);
     if (!ev) return showToast(engine.isLegal(r,c,color).reason);
     let suggestion;
-    if (isPlayer && prefs.teachMode !== 'silent') {
+    if (isPlayer && prefs.teachMode !== 'silent' && gameConfig.mode !== 'tutor') {
       const [best] = readings.get(snapshot()) || getTopRecommendations(engine,color,1);
       if (best && (best.net ?? best.score) - (ev.net ?? ev.score) >= 34) suggestion = best;
     }
@@ -1417,12 +1516,12 @@
 
   $('btnUndo').onclick = () => {
     let target = currentStep-1;
-    if (gameConfig.mode === 'ai' && engine.turn === gameConfig.playerColor) target--;
+    if (gameConfig.mode !== 'local' && engine.turn === gameConfig.playerColor) target--;
     if (target >= 0) { audio.cue('undo'); seek(target); }
   };
 
   mainCanvas.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse' || variation || isComputerTurn() || engine.over || pendingMove) return;
+    if (e.pointerType !== 'mouse' || variation || tutor.view || isComputerTurn() || engine.over || pendingMove) return;
     const pt = mainRenderer.pointFromEvent(e);
     if (pt?.r !== hoverPt?.r || pt?.c !== hoverPt?.c) {
       hoverPt = pt;
@@ -1483,6 +1582,7 @@
     skipTap = false;
   };
   function selectPoint(e) {
+    if (tutor.view) return showToast('正在推演。点“返回原局”后再落子。');
     if (variation) return showToast('先结束预演，再回到原局落子。');
     const pt = mainRenderer.pointFromEvent(e);
     if (!pt) return showToast('请点横线和竖线相交的地方。');
@@ -1498,7 +1598,7 @@
     if (isComputerTurn()) return showToast(aiThinking ? 'AI 正在思考' : '请用回放箭头退到轮你下棋的那一手。');
     const check = engine.isLegal(pt.r,pt.c);
     if (!check.ok) return showToast(check.reason);
-    if ((prefs.confirmMove || pendingMove || showHints) && (pendingMove?.r !== pt.r || pendingMove?.c !== pt.c)) {
+    if ((prefs.confirmMove || gameConfig.mode === 'tutor' || pendingMove || showHints) && (pendingMove?.r !== pt.r || pendingMove?.c !== pt.c)) {
       previewPoint(pt.r,pt.c);
     } else commitMove(pt.r,pt.c);
   }
@@ -1654,7 +1754,7 @@
     }
   });
 
-  const study = setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, revealFeedback,
+  const study = setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, revealFeedback, puzzleAI: createPuzzleAI(core),
     progress: userProgress, save: persistAll, sound: audio.stone, cue: audio.cue, toast: showToast });
   /* ==================== NAVIGATION, MODALS & SETTINGS ==================== */
   function setFocusMode(active) {
@@ -1678,6 +1778,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hideLens();
+      tutor.pause();
       if (aiThinking) cancelThinking();
       if (loadingHints) clearSelection();
     } else if (mainCanvas.clientWidth) {
@@ -1691,6 +1792,7 @@
       const view = tab.dataset.view;
       $('btnFocus').hidden = view !== 'play';
       if (view !== 'play') {
+        tutor.pause();
         if (loadingHints) clearSelection();
         if (aiThinking) cancelThinking();
       }
@@ -1707,6 +1809,7 @@
 
   let lastFocus;
   function openModal(id) {
+    tutor.pause();
     if (aiThinking) cancelThinking();
     lastFocus = document.activeElement;
     if (id === 'modalNewGame') {
@@ -1734,7 +1837,8 @@
     const modal = document.querySelector('.modal-mask.show');
     if (modal && e.key === 'Escape') closeModal(modal.id);
     if (!modal && e.key === 'Escape' && mainCanvas.clientWidth) {
-      if (variation) setVariation(0);
+      if (tutor.view) tutor.leave();
+      else if (variation) setVariation(0);
       else if (pendingMove || showHints) cancelPreview();
       else setFocusMode(false);
     }
@@ -1768,7 +1872,8 @@
     });
   }
   function syncModeFields(mode) {
-    $('rowDiff').hidden = $('rowColor').hidden = mode !== 'ai';
+    $('rowDiff').hidden = $('rowColor').hidden = mode === 'local';
+    $('tutorHelp').hidden = mode !== 'tutor';
   }
   bindSeg('segMode', syncModeFields);
   function explainLevel(level) {

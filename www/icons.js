@@ -1,6 +1,9 @@
 // Line icons use currentColor so the same artwork works on paper and in night mode.
 const goIcon = (() => {
   const paths = {
+    tutor: '<path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v5q6 5 12 0v-5m4-2v7"/>',
+    pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
+    route: '<path d="M7 6h9a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h9m-2-3 3 3-3 3"/><circle cx="5" cy="6" r="2"/>',
     focus: '<path d="M3 9V4a1 1 0 011-1h5m6 0h5a1 1 0 011 1v5m0 6v5a1 1 0 01-1 1h-5m-6 0H4a1 1 0 01-1-1v-5"/><circle cx="12" cy="12" r="3"/>',
     shrink: '<path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/>',
     save: '<path d="M6 21V5a2 2 0 012-2h8a2 2 0 012 2v16l-6-4Z"/>',

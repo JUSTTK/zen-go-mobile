@@ -4,14 +4,15 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 const core = require('../www/engine.js');
+const createGoTutor = require('../www/tutor.js');
 
-function service(Worker) {
+function service(Worker, tutor) {
   const read = name => readFileSync(join(__dirname, '..', 'www', name), 'utf8');
   const factory = runInNewContext(read('engine.js') + '\n' + read('analysis.js') + '\ncreateAnalysis', {
     setTimeout, clearTimeout, Worker, window:{Worker}, Blob,
     URL:{createObjectURL:blob => blob, revokeObjectURL:() => {}}
   });
-  return factory(core);
+  return factory(core,tutor);
 }
 
 test('离线 Worker 脚本可独立执行，返回与同一局面本地分析一致的变化', async () => {
@@ -42,6 +43,44 @@ test('离线 Worker 脚本可独立执行，返回与同一局面本地分析一
   assert.equal(runs,2);
   assert.equal(game.turn,core.WHITE);
   ai.stop();
+
+  const teacher = service(Worker,createGoTutor);
+  const plan = await teacher.plan(game,{r:4,c:4});
+  const moves = plan.moves.slice();
+  assert.deepEqual([moves[0].r,moves[0].c,moves[0].color],[4,4,core.WHITE]);
+  const result = await teacher.simulate(game,plan.moves,part => {
+    moves.push(...part.moves);
+    assert.equal(part.total,moves.length);
+  });
+  assert.equal(runs,4);
+  assert.equal(result.total,moves.length);
+  const copy = game.clone();
+  for (const m of moves) {
+    assert.equal(copy.turn,m.color);
+    assert.ok((m.pass ? copy.pass() : copy.play(m.r,m.c)).ok);
+  }
+  assert.equal(copy.over,true);
+  assert.equal(copy.estimateTerritory().diff,result.score.diff);
+  assert.equal(game.board[4][4],core.EMPTY);
+  teacher.stop();
+});
+
+test('无后台线程时可打断全局推演，下一次教学从当前局面重新计算',async () => {
+  const teacher = service(undefined,createGoTutor);
+  const game = new core.GoEngine(9);
+  const plan = await teacher.plan(game);
+  let parts = 0;
+  const result = await teacher.simulate(game,plan.moves,() => {
+    parts++;
+    teacher.stop();
+  });
+  assert.equal(result,null);
+  assert.equal(parts,1);
+  assert.equal(game.turn,core.BLACK);
+  game.play(4,4);
+  const next = await teacher.plan(game);
+  assert.equal(next.moves[0].color,core.WHITE);
+  assert.equal(parts,1);
 });
 
 test('悔棋或重开时取消分析，迟到的结果不会写进新局', async () => {
