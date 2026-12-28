@@ -107,14 +107,24 @@
           </div>
           <div id="tutorBody" aria-live="polite"></div>
           <div id="routeBody" hidden>
+            <div class="row route-heading"><b id="routeSide"></b><span id="routeStatus" class="meta" role="status"></span></div>
+            <div id="routeChoices" role="group" aria-label="比较同一局面的走法"></div>
+            <p id="routeReason"></p>
             <div id="routeJumps" aria-label="推演阶段"></div>
             <h3 id="routeTitle"></h3>
             <p id="routeNote"></p>
-            <div id="routeProgress" class="meta" role="status"></div>
+            <div id="routeSwing" hidden>
+              <div class="row"><b id="swingTitle"></b><button id="swingJump" class="text-btn"></button></div>
+              <p id="swingDetail"></p>
+              <p id="swingTip"></p>
+              <button id="swingTry"></button>
+            </div>
             <div class="route-options">
+              <button id="applyRoute" class="primary"></button>
               <button id="routeMap" aria-pressed="false" data-icon="chart">看地盘</button>
               <button id="routeSpeed" aria-label="切换播放速度">1 倍速</button>
             </div>
+            <div id="routeProgress" class="meta" role="status"></div>
           </div>
         </section>
         <div class="card coach" id="coachCard">
@@ -287,7 +297,7 @@
         <button class="seg-btn" data-val="tutor">AI 教学</button>
         <button class="seg-btn" data-val="local">同屏双人</button>
       </div>
-      <p class="meta" id="tutorHelp" hidden>每回合先看全局，再听 AI 讲下一手。也可以点自己想下的位置，推演双方会怎么走。</p>
+      <p class="meta" id="tutorHelp" hidden>每手都会讲解思路。点「比走法」看看哪条路线更有利，遇到转折还能换一手试试。</p>
     </div>
     <div class="form-row">
       <span class="form-label">棋盘规格</span>
@@ -433,6 +443,7 @@
 <script src="audio.js"></script>
 <script src="engine.js"></script>
 <script src="tutor.js"></script>
+<script src="turning.js"></script>
 <script src="teaching.js"></script>
 <script src="analysis.js"></script>
 <script src="puzzle-ai.js"></script>
@@ -1703,13 +1714,21 @@
     const tipText = swingMove > 0
       ? '第 ' + swingMove + ' 手前后，形势条变化最大。回到第 ' + (swingMove-1) + ' 手，看看还有哪些选择。'
       : '多下几手，再回来看双方的形势变化。';
-    $('reviewTips').textContent = tipText + (engine.over ? ' 按盘面数子，死子标记仅在本次复盘有效。' : ' 当前只作估算，地盘还会变化。') +
+    const swing = gameConfig.mode === 'tutor' && createTurning(core).review(
+      new GoEngine(engine.size),br.slice(1).map(s => s.move),gameConfig.playerColor);
+    if (swing) swingMove = swing.step;
+    const recap = swing ? '第 ' + swing.step + ' 手 · ' + swing.title + '。' + swing.detail + (swing.fixText || '') : tipText;
+    $('reviewTips').textContent = recap + (engine.over ? ' 按盘面数子，死子标记仅在本次复盘有效。' : ' 当前只作估算，地盘还会变化。') +
       '白棋贴 ' + est.komi + ' 目。';
     $('reviewJump').hidden = swingMove === 0;
-    $('reviewJump').textContent = '回到第 ' + (swingMove-1) + ' 手看看';
+    $('reviewJump').textContent = swing?.fix ? '回到第 ' + swingMove + ' 手前，试下 ' +
+      coordStr(swing.fix.r,swing.fix.c,engine.size) : '回到第 ' + (swingMove-1) + ' 手看看';
     $('reviewJump').onclick = () => {
       closeModal('modalReview');
       seek(swingMove-1);
+      if (swing?.fix && !isComputerTurn() && engine.isLegal(swing.fix.r,swing.fix.c).ok) {
+        previewPoint(swing.fix.r,swing.fix.c);
+      }
       window.scrollTo(0,0);
     };
     dead.clear();

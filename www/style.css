@@ -621,7 +621,30 @@ button.switch:not(.on):not(:disabled):hover { background:#88928c }
 .tutor-next { margin-top:8px; color:var(--muted); font-size:14px }
 .tutor-actions,.route-options { display:flex; gap:8px; margin-top:14px }
 .tutor-actions button,.route-options button { flex:1; font-size:14px; padding:6px; min-height:42px }
-.tutor-actions button:not(.primary),.route-options button { background:var(--soft); color:var(--accent) }
+.tutor-actions button:not(.primary),.route-options button:not(.primary) { background:var(--soft); color:var(--accent) }
+.tutor-goal,.route-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:0 5px }
+#tutorBody .tutor-goal .meta { margin:0 }
+.tutor-tip { order:2; margin-top:12px; padding-top:10px; border-top:1px dashed var(--line); font-size:14px }
+.tutor-tip b { color:var(--accent); margin-right:8px }
+.route-heading { margin:12px 0 8px; font-size:14px }
+#routeChoices { display:flex; gap:6px }
+#routeChoices:has(:nth-child(4)) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+#routeChoices:has(:nth-child(4)) button { flex-direction:row; gap:6px; flex-wrap:wrap }
+#routeChoices button { flex:1; flex-direction:column; gap:1px; padding:8px 2px; background:var(--tint); color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums }
+#routeChoices button span { font-size:13px; color:var(--muted) }
+#routeChoices [data-role=risk] b { color:var(--alert) }
+#routeChoices [aria-pressed=true] { box-shadow:inset 0 0 0 1.5px var(--accent); background:var(--soft) }
+#routeChoices [aria-pressed=true] :is(b,span) { color:var(--accent) }
+#routeChoices [aria-pressed=true][data-role=risk] { box-shadow:inset 0 0 0 1.5px var(--alert); background:var(--warm) }
+#routeChoices [aria-pressed=true][data-role=risk] :is(b,span) { color:var(--alert) }
+#routeReason { margin-top:8px; color:var(--muted); font-size:14px; line-height:1.55 }
+#routeSwing { background:var(--soft); border-radius:12px; padding:8px 12px 11px; font-size:14px; margin-top:12px }
+#routeSwing[data-kind=loss] { background:var(--warm) }
+#swingTitle { color:var(--accent); font-size:14px }
+#routeSwing[data-kind=loss] #swingTitle { color:var(--alert) }
+#swingJump { font-size:13px; min-height:32px; text-decoration:underline; text-underline-offset:3px }
+#swingTry { background:var(--paper); color:var(--accent); margin-top:8px; min-height:38px; width:100% }
+#swingTip:not(:empty) { margin-top:4px }
 #routeMap[aria-pressed=true] { background:var(--jade); color:white }
 #routeBar { background:var(--paper); box-shadow:var(--shadow); border-radius:var(--radius); border:1px solid var(--line); padding:7px 14px 6px }
 #routeBar .row { justify-content:center; gap:12px }
@@ -633,7 +656,7 @@ button.switch:not(.on):not(:disabled):hover { background:#88928c }
 #routeJumps { margin-top:14px; display:flex; gap:5px }
 #routeJumps button { border:1px solid var(--line); font-size:13px; flex:auto; min-height:36px }
 #routeJumps button[aria-pressed=true] { color:white; background:var(--jade) }
-#routeNote { min-height:3.3em }
+#routeNote { min-height:1.65em }
 #routeProgress { padding-top:10px; margin-top:10px; border-top:1px dashed var(--line) }
 @media (max-width:699px), (max-height:700px) {
   #tutorPanel { font-size:14px }
@@ -646,6 +669,13 @@ button.switch:not(.on):not(:disabled):hover { background:#88928c }
   .tutor-line button { font-size:12px; min-height:35px; padding-inline:4px; gap:3px }
   .tutor-line .stone { width:12px; height:12px }
   .tutor-actions,.route-options { margin-top:10px }
+  .route-heading { margin:8px 0 6px }
+  .tutor-actions,.route-options { gap:5px }
+  .tutor-actions button,.route-options button { font-size:13px; gap:3px; padding:4px 2px }
+  #routeChoices button { padding-block:6px; font-size:13px }
+  #routeChoices button span,#routeStatus { font-size:12px }
+  #routeReason,#routeSwing,.tutor-tip { font-size:13px; margin-top:7px }
+  #routeSwing { padding:6px 10px 9px }
   #routeJumps { margin-top:9px }
   #routeBar { padding:4px 9px }
   #routeBar .row { gap:6px }
@@ -655,6 +685,9 @@ button.switch:not(.on):not(:disabled):hover { background:#88928c }
   #coachCard .card-head { gap:5px }
   #btnTutor { padding:6px; font-size:12px }
   #btnTutor .icon,#leaveRoute .icon { display:none }
+  .tutor-actions .icon,.route-options .icon { display:none }
+  #routeChoices { gap:4px }
+  #routeChoices button span { font-size:11px }
   #coachCard .card-head h2 { gap:3px; font-size:15px }
   #coachCard .mode select { padding-left:6px; padding-right:23px; font-size:12px }
   #routeBar .row { gap:3px }

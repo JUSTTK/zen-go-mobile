@@ -5,6 +5,7 @@ const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 const core = require('../www/engine.js');
 const createGoTutor = require('../www/tutor.js');
+const createTurning = require('../www/turning.js');
 
 function service(Worker, tutor) {
   const read = name => readFileSync(join(__dirname, '..', 'www', name), 'utf8');
@@ -12,7 +13,7 @@ function service(Worker, tutor) {
     setTimeout, clearTimeout, Worker, window:{Worker}, Blob,
     URL:{createObjectURL:blob => blob, revokeObjectURL:() => {}}
   });
-  return factory(core,tutor);
+  return factory(core,tutor,tutor && createTurning);
 }
 
 test('离线 Worker 脚本可独立执行，返回与同一局面本地分析一致的变化', async () => {
@@ -62,6 +63,14 @@ test('离线 Worker 脚本可独立执行，返回与同一局面本地分析一
   assert.equal(copy.over,true);
   assert.equal(copy.estimateTerritory().diff,result.score.diff);
   assert.equal(game.board[4][4],core.EMPTY);
+  const summaries = [];
+  const comparison = await teacher.compare(game,plan,part => {
+    if (part.summary) summaries.push(part.summary);
+  });
+  assert.equal(summaries.length,plan.options.length);
+  assert.equal(summaries[0].score.diff,result.score.diff);
+  assert.ok(summaries.some(summary=>summary.turning?.step > 0));
+  assert.equal(comparison.winning,summaries[comparison.recommended].score.diff<0);
   teacher.stop();
 });
 
@@ -81,6 +90,13 @@ test('无后台线程时可打断全局推演，下一次教学从当前局面�
   const next = await teacher.plan(game);
   assert.equal(next.moves[0].color,core.WHITE);
   assert.equal(parts,1);
+  const cancelled = await teacher.compare(game,next,part => {
+    parts++;
+    assert.equal(part.index,0);
+    teacher.stop();
+  });
+  assert.equal(cancelled,null);
+  assert.equal(parts,2);
 });
 
 test('悔棋或重开时取消分析，迟到的结果不会写进新局', async () => {

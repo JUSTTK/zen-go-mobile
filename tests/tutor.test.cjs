@@ -5,6 +5,7 @@ const { readFileSync } = require('node:fs');
 const { runInNewContext } = require('node:vm');
 const core = require('../www/engine.js');
 const createGoTutor = require('../www/tutor.js');
+const createTurning = require('../www/turning.js');
 const { plan, simulate } = createGoTutor(core);
 const { GoEngine, BLACK, WHITE, coordStr } = core;
 const window = {};
@@ -28,6 +29,120 @@ function replay(game,moves) {
     assert.ok(result.ok,result.reason);
   }
 }
+
+const tutor = createGoTutor(core,createTurning(core));
+function forecasts(game,choice) {
+  const before = game.clone();
+  const reading = tutor.plan(game,choice);
+  const rows = reading.options.map(option=>({...option,moves:[]}));
+  const iterator = tutor.compare(game,reading);
+  let part;
+  while (!(part=iterator.next()).done) {
+    if (part.value.probe) continue;
+    const {index,total,moves,summary,edge} = part.value;
+    const row = rows[index];
+    row.moves.push(...moves);
+    assert.equal(total,row.moves.length);
+    if (!summary) continue;
+    assert.equal(summary.total,row.moves.length);
+    assert.equal(row.moves[0].r,row.move.r);
+    assert.equal(row.moves[0].c,row.move.c);
+    const copy = game.clone();
+    replay(copy,row.moves);
+    assert.equal(copy.over,summary.over);
+    if (copy.over) {
+      const diff = copy.estimateTerritory(true).diff;
+      assert.equal(summary.score.diff,diff);
+      assert.equal(edge,game.turn === BLACK ? diff : -diff);
+    } else assert.equal(edge,null);
+    Object.assign(row,{summary,edge});
+  }
+  if (part.value.extra) {
+    const extra = part.value.extra, copy = game.clone();
+    replay(copy,extra.moves);
+    assert.ok(copy.over);
+    assert.equal(extra.edge,copy.estimateTerritory(true).diff * (game.turn===BLACK ? 1 : -1));
+    rows.push(extra);
+  }
+  assert.deepEqual(game,before);
+  assert.deepEqual(rows[0].moves.slice(0,reading.moves.length),reading.moves);
+  assert.equal(rows.filter(row=>!!row.summary).length,rows.length);
+  return {reading,rows,...part.value};
+}
+
+function midgame(count) {
+  const game = new GoEngine(9);
+  const points = 'C7 G7 C3 G3 F5 E7 C5 E3 D6 D7 B4 D5 D4 E5 E4 E6 C6 D3 F3 F8 D2 E2 F2 C2 E1 ' +
+    'B3 B2 A3 A4 F6 A2 C1 D1 B1 A1 H8 H3 H6 G4 G2 G1 G5 H2 F4 H5 F5 D3 E9 H1 F9 B8';
+  for (const [x,y] of points.split(' ').slice(0,count)) assert.ok(game.play(9-Number(y),core.COLS.indexOf(x)).ok);
+  return game;
+}
+
+test('黑棋从空盘同时对照推荐、备选和易错走法，目差来自每条线的实际终局', () => {
+  const {rows,reading,recommended,winning} = forecasts(new GoEngine(9));
+  assert.equal(reading.advice.key,'build');
+  assert.equal(reading.advice.edge,null);
+  assert.equal(new Set(rows.map(row=>row.move.r*32+row.move.c)).size,3);
+  assert.ok(winning && rows[recommended].edge>0);
+  const risk = rows.find(row=>row.role==='risk');
+  assert.match(risk.note,/贴边/);
+  assert.ok(risk.edge<0);
+  assert.ok(rows[recommended].summary.turning);
+});
+
+test('执白比较发现原路线落后，推荐领先的新路线，回到转折换一手可独立重算', () => {
+  const game = midgame(1);
+  const {rows,recommended,winning,update} = forecasts(game);
+  assert.ok(rows[0].edge < 0 && rows[recommended].edge > 0 && winning);
+  assert.deepEqual(update.moves,rows[recommended].moves.slice(0,6));
+  assert.deepEqual(update.options[0].move,rows[recommended].move);
+  const {step,fix} = rows[0].summary.turning;
+  assert.equal(step,23);
+  assert.equal(coordStr(fix.r,fix.c,9),'F2');
+  const prefix = rows[0].moves.slice(0,step-1).concat(fix);
+  const iterator = simulate(game,prefix);
+  const check = game.clone();
+  replay(check,prefix.slice(0,-1));
+  assert.ok(check.play(fix.r,fix.c).ok);
+  let result;
+  while (!(result=iterator.next()).done) replay(check,result.value.moves);
+  assert.ok(check.over && check.estimateTerritory(true).diff<0);
+  assert.equal(result.value.score.diff,check.estimateTerritory(true).diff);
+  assert.equal(game.turn,WHITE);
+});
+
+test('根据实战形势选择反击、扩大和守住优势，翻盘不能覆盖自选起手', () => {
+  const game = midgame(12);
+  const {reading,rows,recommended} = forecasts(game);
+  assert.equal(reading.advice.key,'fight');
+  assert.ok(reading.advice.edge<0 && rows[recommended].edge>0);
+  const custom = forecasts(game,{r:0,c:0});
+  assert.equal(custom.rows[0].role,'custom');
+  assert.deepEqual(custom.rows[0].move,{r:0,c:0});
+  assert.equal(custom.update,undefined);
+  assert.equal(plan(midgame(15)).advice.key,'grow');
+  assert.equal(plan(midgame(36)).advice.key,'hold');
+  assert.equal(tutor.strategy(midgame(36),WHITE).key,'fight');
+});
+
+test('收官无胜线时保留真实负分，优先选损失较小的合理走法', () => {
+  const game = midgame(51);
+  const {rows,winning,recommended} = forecasts(game);
+  assert.equal(winning,false);
+  assert.ok(rows.every(row=>row.edge<0));
+  assert.equal(rows[recommended].edge,Math.max(...rows.filter(r=>r.role!=='risk').map(r=>r.edge)));
+});
+
+test('原候选都落后时扩大搜索范围，让执白玩家看到额外的反击路线', () => {
+  const game = new GoEngine(13);
+  game.play(3,9);
+  const {rows,recommended,winning,update,extra} = forecasts(game);
+  assert.ok(rows.slice(0,-1).every(row=>row.edge < 0));
+  assert.ok(winning && extra.edge>0);
+  assert.equal(rows[recommended],extra);
+  assert.deepEqual(update.options[0].move,extra.move);
+  assert.equal(new Set(rows.map(r=>r.move.r*32+r.move.c)).size,rows.length);
+});
 
 test('从布局路线推演整盘，分段只返回新增手数，终局可独立数子复核', () => {
   for (const size of [9,13,19]) {
