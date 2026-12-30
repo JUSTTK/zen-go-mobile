@@ -143,7 +143,7 @@ function createGoCore() {
       if (this.passes >= 2) this.over = true;
       return { ok: true, over: this.over };
     }
-    estimateTerritory(final = this.over) {
+    estimateTerritory(final = this.over, influence = !final) {
       // Count stones and surrounded points. While playing, shade nearby open
       // points by influence; after two passes, shared space is neutral.
       const n = this.size;
@@ -158,17 +158,20 @@ function createGoCore() {
         }
       }
       const stoneCount = bArea + wArea;
-      const bothColors = bArea > 0 && wArea > 0;
       for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
           if (this.board[r][c] === EMPTY && !visited[r][c]) {
             const region = [];
-            let touchB = false, touchW = false;
+            let touchB = false, touchW = false, sides = 0;
             const q = [[r, c]];
             visited[r][c] = 1;
             while (q.length) {
               const [cr, cc] = q.pop();
               region.push([cr, cc]);
+              if (cr === 0) sides |= 1;
+              if (cr === n-1) sides |= 2;
+              if (cc === 0) sides |= 4;
+              if (cc === n-1) sides |= 8;
               for (const [nr, nc] of this.neighbors(cr, cc)) {
                 const v = this.board[nr][nc];
                 if (v === BLACK) touchB = true;
@@ -176,16 +179,17 @@ function createGoCore() {
                 else if (!visited[nr][nc]) { visited[nr][nc] = 1; q.push([nr, nc]); }
               }
             }
-            // One opening stone touches every empty point via a flood fill.
-            // Do not award that player the entire board during play.
-            const enclosed = final || bothColors || region.length < n * n / 2;
+            // After a corner fight only the outside player's stones may
+            // touch the rest of the board. That does not settle the outside.
+            // Final area scoring after both players pass is unchanged.
+            const enclosed = final || (sides !== 15 && region.length < n*n/2);
             if (enclosed && touchB && !touchW) {
               bArea += region.length;
               for (const [rr, cc] of region) map[rr][cc] = 1;
             } else if (enclosed && touchW && !touchB) {
               wArea += region.length;
               for (const [rr, cc] of region) map[rr][cc] = -1;
-            } else if (!final && stoneCount) {
+            } else if (!final && influence && stoneCount) {
               for (const [rr, cc] of region) {
                 let inf = 0;
                 for (let sr = Math.max(0, rr - 4); sr <= Math.min(n - 1, rr + 4); sr++) {
@@ -360,15 +364,19 @@ function createGoCore() {
     // Adjacent chains can share their last liberty. A double atari requires
     // two different exits; removing a chain is not a cut.
     let saved = 0, previousLibs = 0, enemyLibs = Infinity, enemyChains = 0;
+    let reinforced = 0, pressed = 0;
     const threats = new Map();
     let weakGroup, weakNeighbor;
     for (const group of friendly) {
-      if (group.liberties.size === 1) saved += group.stones.length;
+      // Merely filling the last liberty does not count as a rescue.
+      if (group.liberties.size === 1 && selfLibs >= 2) saved += group.stones.length;
+      if (group.liberties.size === 2 && selfLibs >= 3) reinforced += group.stones.length;
       previousLibs = group.liberties.size;
     }
     for (const group of enemy) {
       if (group.liberties.size === 1) continue;
       enemyChains++;
+      if (group.liberties.size === 3) pressed += group.stones.length;
       if (group.liberties.size - 1 < enemyLibs) {
         enemyLibs = group.liberties.size - 1;
         weakGroup = group;
@@ -484,6 +492,19 @@ function createGoCore() {
       score += Math.min(6, (selfLibs - previousLibs) * 3);
       tags.push('extend');
     }
+    if (reinforced && !saved && !capturesCount && !eye) {
+      // A long string on two liberties is more urgent than a loose stone.
+      score += Math.min(14,2 + reinforced*2);
+      tags.push('reinforce');
+    }
+    if (pressed > 1 && selfLibs >= 3) score += Math.min(8,pressed);
+    if (line <= 2 && local >= 7 && friendly.size && enemyChains &&
+        selfLibs >= 3 && !capturesCount && !atari.length && !eye) {
+      // Safe moves along a crowded boundary are worth more than filling
+      // an isolated point. Captures and forced replies already rank higher.
+      score += 6;
+      tags.push('boundary');
+    }
     if (triangle && friendly.size === 1 && !enemy.size && !saved) {
       score -= 9;
       tags.push('empty_tri');
@@ -553,7 +574,7 @@ function createGoCore() {
     return {
       r, c, score, tags, selfLibs, selfSize, capturesCount, saved, atari, enemyLibs, openCorners, eye,
       friendlyChains: friendly.size, previousLibs, line, corner, tigerPoint, weakNeighbor, enemyChains,
-      lastLiberty, snapback, rescued
+      lastLiberty, snapback, rescued, reinforced, pressed
     };
   }
 
@@ -562,8 +583,7 @@ function createGoCore() {
   function getTopRecommendations(engine, color, count = 3) {
     if (engine.over || count < 1) return [];
     const candidates = [], groups = new Map();
-    const {map,bScore,wScore,komi} = engine.estimateTerritory(true);
-    const divided = bScore > 0 && wScore > komi;
+    const {map} = engine.estimateTerritory(false,false);
     for (let r = 0; r < engine.size; r++) {
       for (let c = 0; c < engine.size; c++) {
         if (engine.board[r][c] !== EMPTY) continue;
@@ -571,7 +591,7 @@ function createGoCore() {
         if (!move || move.score < -25 || move.tags.includes('fill_eye')) continue;
         // Don't fill settled territory merely because the other side passed.
         // Keep local fights, eyes and captures even in enclosed regions.
-        if (divided && map[r][c] && !move.eye && !move.saved && !move.capturesCount &&
+        if (map[r][c] && !move.eye && !move.saved && !move.capturesCount &&
             !move.snapback && !move.atari.length) continue;
         candidates.push(move);
       }
@@ -722,12 +742,31 @@ function createGoCore() {
     return result.filter(m => !m.danger || m.net > 0).sort((a,b)=>b.net-a.net).slice(0,count);
   }
 
-  function chooseAIMove(engine, diffLevel = 2) {
+  function styleBonus(move,style) {
+    if (move.danger || move.tags.includes('self_atari')) return 0;
+    if (style === 'attack') {
+      return (move.atari.length ? 9 : 0) + (move.tags.includes('cut') ? 7 : 0) +
+        (move.tags.includes('approach') || move.tags.includes('invasion') ? 8 : 0) +
+        (move.pressed ? 5 : 0);
+    }
+    if (style === 'solid') {
+      return (move.reinforced || move.saved || move.rescued ? 8 : 0) +
+        (move.friendlyChains > 1 ? 6 : 0) + (move.selfLibs >= 4 ? 4 : 0) +
+        (move.line === 3 && move.corner ? 5 : 0);
+    }
+    return 0;
+  }
+
+  function chooseAIMove(engine, diffLevel = 2, style = 'balanced') {
     const top = analyzePosition(engine,diffLevel,6);
     if (!top.length || (engine.passes && top[0].score < 0)) return {pass:true};
+    // Style breaks close calls only. Do not sacrifice a big capture, eye
+    // or rescue just to make an opponent seem more aggressive or cautious.
+    const rate = m => m.net + Math.min(14,styleBonus(m,style));
+    if (style === 'solid' || style === 'attack') top.sort((a,b)=>rate(b)-rate(a));
     if (diffLevel <= 3) {
       const spread = [0,42,21,9][diffLevel];
-      const pool = top.slice(0,[0,6,3,2][diffLevel]).filter(m=>top[0].net-m.net <= spread);
+      const pool = top.slice(0,[0,6,3,2][diffLevel]).filter(m=>rate(top[0])-rate(m) <= spread);
       if (diffLevel === 3 && Math.random() < .5) return top[0];
       return pool[Math.floor(Math.random()*pool.length)] || top[0];
     }
@@ -844,6 +883,16 @@ function createGoCore() {
       return explain('连接',
         `${action}把 ${ev.friendlyChains} 块棋连在一起。它们现在共用 ${libs} 口气，相同的空点只算一次。`,
         `${action}补断，${ev.friendlyChains} 块棋连成一块，共 ${libs} 气。${libs === 2 ? '仍要防对方紧气。' : '再看有无其他断点。'}`);
+    }
+    if (has('reinforce')) {
+      return explain('补气',
+        `${action}给只有两口气的 ${ev.reinforced} 颗棋子补气，连起来后共有 ${libs} 口气。`,
+        `${action}补强薄棋，增加到 ${libs} 气，减少被连续打吃的危险。`);
+    }
+    if (has('boundary')) {
+      return explain('沿边收官',
+        `${action}沿边挡住对方。想一想，如果让对方先占这里，哪边会少围到地？`,
+        `${action}封住边界。本块有 ${libs} 气，再算对方能否从旁边扳进来。`);
     }
     if (has('empty_tri')) {
       return explain('空三角',

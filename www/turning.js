@@ -89,8 +89,8 @@ function createTurning(core) {
     return null;
   }
 
-  function review(game,moves,playerColor = game.turn) {
-    if (playerColor !== BLACK && playerColor !== WHITE) return null;
+  function highlights(game,moves,playerColor = game.turn,limit = 3) {
+    if (playerColor !== BLACK && playerColor !== WHITE) return [];
     const board = game.clone(), n = board.size, events = [];
     let count = 0;
     for (const row of board.board) for (const stone of row) if (stone) count++;
@@ -104,10 +104,10 @@ function createTurning(core) {
       let taken = 0, losses = [], reply, ko = false;
       do {
         const m = moves[i++];
-        if (!m || (m.color != null && m.color !== board.turn)) return null;
+        if (!m || (m.color != null && m.color !== board.turn)) return [];
         const own = board.turn === playerColor;
         const result = play(board,m);
-        if (!result.ok) return null;
+        if (!result.ok) return [];
         if (board.ko) ko = true;
         const captured = result.captured || [];
         if (own) taken = captured.length;
@@ -119,7 +119,7 @@ function createTurning(core) {
       before = after;
     }
 
-    let best, peak = 0;
+    const ranked = [];
     for (let i=0; i<events.length; i++) {
       const e = events[i], next = events[i+1];
       const net = e.taken-e.losses.length;
@@ -134,9 +134,23 @@ function createTurning(core) {
       const gain = (reliable && Math.abs(swing) >= 4 ? swing : net) > 0;
       const weight = (flip ? 14 : 0) + (reliable ? Math.abs(swing) : 0) +
         Math.abs(net)*3 + (e.mine && !gain ? 2 : 0);
-      if (weight > peak) { peak = weight; best = {...e,gain,held}; }
+      if (weight > 0) ranked.push({...e,gain,held,weight});
     }
-    if (!best) return null;
+    ranked.sort((a,b) => b.weight-a.weight);
+    const results = [];
+    for (const candidate of ranked) {
+      if (results.length >= limit) break;
+      if (results.some(turn => Math.abs(turn.effectStep-candidate.step) < 2)) continue;
+      const turn = describe(game,moves,candidate);
+      if (!results.some(other => other.step <= turn.effectStep && turn.step <= other.effectStep)) {
+        results.push(turn);
+      }
+    }
+    return results;
+  }
+
+  function describe(game,moves,best) {
+    const n = game.size;
     const {mine,reply,taken,losses,settled,gain,after} = best;
     let alternative = null;
     if (mine && !gain) {
@@ -169,7 +183,10 @@ function createTurning(core) {
       fix:alternative?.fix || null,fixText:alternative?.fixText || ''};
   }
 
-  return {review};
+  function review(game,moves,playerColor) {
+    return highlights(game,moves,playerColor,1)[0] || null;
+  }
+  return {review,highlights};
 }
 
 if (typeof module !== 'undefined') module.exports = createTurning;

@@ -1,0 +1,23 @@
+#studyReport { padding:10px var(--gutter); font-size:14px }
+#studyReport summary { min-height:31px }
+#studyReport .mini-grid { grid-template-columns:minmax(84px,1fr) 2fr; margin:10px 0 4px }
+#studyReport .mini-btn { padding-inline:5px; font-size:13px; line-height:1.5 }
+#studyAdvice { line-height:1.7 }
+#studyWeek { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin:10px 0 }
+#studyWeek span { background:var(--tint); color:var(--muted); font-size:12px; text-align:center; border-radius:8px; padding:8px 0 }
+#studyWeek .practiced { color:white; background:var(--jade) }
+#studyWeek .practiced::after { content:' ✓' }
+#btnVariant { color:var(--accent); background:var(--tint); border-radius:9px; padding:0 9px; font-weight:600; font-size:13px; min-height:42px }
+.training-links { flex-wrap:wrap }
+.training-links .daily { flex:1 1 138px; min-width:0 }
+.training-links .daily > span:last-child { display:none }
+.training-links:has(#btnExplore:not([hidden])) .daily > .icon { display:none }
+.training-links #dailyTrack { margin-left:auto }
+@media (max-width:365px) {
+  .training-links { gap:5px }
+  .training-links :is(#btnExplore,#btnVariant,.daily) { padding-inline:5px; gap:3px; font-size:12px }
+  .training-links #btnExplore .icon { display:none }
+}
+.large-type :is(.feedback,#lessonProse,#lessonTask,#studyAdvice,#pzDesc,#quizTitle,#quizResult,#quizOptions button) {
+  font-size:17px; line-height:1.7
+}

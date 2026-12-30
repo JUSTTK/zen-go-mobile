@@ -1,6 +1,6 @@
 // Teaching has its own disposable board and worker. Only the explicit
 // “选中” action hands a point back to the real game's confirmation flow.
-function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reveal}) {
+function createTeaching({$, core, engine, prefs, save, drawBoard, refresh, select, exit, reveal}) {
   const {coordStr,BLACK} = core;
   const service = createAnalysis(core,createGoTutor,createTurning);
   const {strategy} = createGoTutor(core);
@@ -23,10 +23,52 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
     route = subject = null;
   }
 
+  const levels = new WeakMap();
+  const isDirect = () => prefs.coachStyle === 'direct' || levels.get(subject.position) === 2;
+  const confirmIdea = (plan,choice) => {
+    const m = choice || plan.moves[0];
+    const idea = !m.pass && core.evaluateMoveCandidate(engine,m.r,m.c);
+    const has = tag => idea?.tags.includes(tag);
+    if (choice && has('self_atari')) return ['落下后，这块棋还剩几口气？','想象对方马上堵住最后一口气。你能提子或接应吗？'];
+    if (has('save_atari')) return ['自己的哪块棋快被提了？','先找只剩一口气的棋。比较向外逃和提掉旁边的对手，数一数哪种走完气更多。'];
+    if (idea?.capturesCount) return ['对方有没有快被围住的棋？','找一块只有一口气的对方棋子。提掉它以后，再看看自己能不能安全留下。'];
+    if (has('atari')) return ['能让对方不得不回应吗？','找只剩两口气的对方棋子。先堵一边，再想它会往哪儿逃。'];
+    if (has('connect')) return ['哪两块棋可以互相照应？','找两块棋之间的空点。对方先走这里，能把你分开吗？'];
+    if (plan.stage === '布局') return ['哪里能用较少的棋子围住更多地？','角上有两条边帮你围地。看看还有哪个角是空的，再比较附近的第三线和第四线。'];
+    if (plan.stage === '收官') return ['双方的地盘交界处，还有哪里能争？','比较你先走和对方先走的差别。别急着填自己已经围好的地。'];
+    if (plan.advice.key === 'fight') return ['哪里还有反击的机会？','先保证自己的棋有退路，再找对方没连好的两块棋，看看能不能分开攻击。'];
+    return ['这手该补自己的棋，还是抢地？','先找只有一两口气的棋。双方都安全时，再向空旷的一边展开。'];
+  };
+
+  function showChallenge() {
+    const {position,choice,plan} = subject;
+    const guided = prefs.coachStyle === 'guided';
+    const [question,clue] = confirmIdea(plan,choice);
+    const more = guided && levels.get(position) !== 1;
+    const prev = position.previous;
+    const feedback = prev?.teach && core.buildTeachingExplanation(prev.teach,prev.move.color,engine.size,'beginner');
+    const title = choice ? '试下 ' + point(choice) : guided ? question : '先想好对手会怎么应';
+    const message = guided ? (more ? (choice ? question : '先点棋盘试一手，确认后才会落子。') : clue) :
+      choice ? '想好下一步了吗？确认落子后，再看实战讲解。' : '自己选点。对方应手后，再看这一步的得失。';
+    $('tutorBody').innerHTML = '<h3>' + title + '</h3><p>' + message + '</p>' +
+      '<div class="tutor-actions">' + (more ? '<button id="askClue" class="primary">给点线索</button>' : '') +
+      '<button id="askAnswer">' + (choice ? '分析这手' : '看推荐走法') + '</button></div>' +
+      (feedback && !choice ? '<p class="tutor-tip"><b>上一手 · ' + point(prev.move) + '</b>' + feedback.text + '</p>' : '');
+  }
+
+  function responses(option) {
+    if (!option?.replies?.length) return '';
+    return '<div class="reply-list"><b>对手可能这样应' +
+      (option.assessment ? ' · ' + option.assessment.label : '') + '</b>' +
+      option.replies.map(item=>'<p><strong>' + color(item.move) + ' ' + point(item.move) + '</strong> ' + item.note + '</p>').join('') +
+      (option.assessment?.detail ? '<p class="meta">' + option.assessment.detail + '</p>' : '') + '</div>';
+  }
+
   function displayPlan() {
     const {plan,choice,alternative,position} = subject;
     const first = plan.moves[0];
     $('tutorStage').textContent = color(first) + '棋 · ' + plan.stage;
+    if (!isDirect()) return showChallenge();
     const {label,edge,tip} = plan.advice;
     const lead = edge === null ? '' : Math.abs(edge)<1 ? '形势接近' :
       (edge>0 ? '约领先 ' : '约落后 ') + Math.abs(edge) + ' 目';
@@ -43,17 +85,30 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
       '<button id="tutorCompare">' + goIcon('branch') + '改看 ' + point(alternative) + '</button>' : '';
     const pick = choice ? compare : first.pass ?
       '<button id="considerPass">停手前先看形势</button>' :
-      '<button id="tutorSelect">' + goIcon('target') + '选中 ' + point(first) + '</button>';
+      '<button class="primary" id="tutorSelect">' + goIcon('target') + '选 ' + point(first) + '</button>';
     const compareMoves = plan.options.length > 1 ? '<button id="compareRoutes">' + goIcon('branch') + '比走法</button>' : '';
+    const heading = choice ? '试下 ' + point(choice) : plan.title;
+    const aim = plan.options[0]?.assessment?.risk === 2 ? '有丢子风险' : label;
     $('tutorBody').innerHTML =
-      '<div class="tutor-goal"><h3>' + label + ' · ' + (choice ? '试下 ' + point(choice) : plan.title) +
-      '</h3><span class="meta">' + lead + '</span></div>' +
-      '<p>' + change + plan.summary + '</p><p class="tutor-why">' + plan.why + '</p>' +
+      '<div class="tutor-goal"><h3>' + heading + '</h3><span class="meta">' + (lead || aim) + '</span></div>' +
+      '<p class="tutor-why">' + plan.why + '</p>' +
+      '<div class="tutor-actions">' + pick + compareMoves + '<button id="simulateAll" class="' +
+      (choice || first.pass ? 'primary' : '') + '">' + goIcon('route') + '推演全局</button></div>' +
+      (change ? '<p class="change-note">' + change + '</p>' : '') +
+      '<details class="reading"><summary>看后续走法和理由</summary>' +
+      '<p>' + plan.summary + '</p>' +
       '<div class="tutor-line" aria-label="点坐标查看每一步">' + line + '</div>' +
-      '<p class="tutor-next">' + plan.next + '</p>' +
-      '<div class="tutor-actions">' + pick + compareMoves + '<button id="simulateAll" class="primary">' +
-      goIcon('route') + '推演全局</button></div>' +
-      '<p class="tutor-tip"><b>' + label + '</b>' + tip + '</p>';
+      (prefs.planMarks && !first.pass ? '<p class="meta">数字是试下顺序。红圈的棋只剩一口气，金圈的棋还有两口气。</p>' : '') +
+      '<p class="tutor-next">' + plan.next + '</p>' + responses(plan.options[0]) +
+      '<p class="tutor-tip"><b>' + (plan.options[0]?.assessment?.risk === 2 ? '留意丢子' : label) + '</b>' + tip + '</p></details>';
+    $('tutorBody').querySelector('details').ontoggle = drawBoard;
+  }
+
+  function redraw() {
+    if (!subject?.plan || route) return;
+    displayPlan();
+    drawBoard();
+    reveal($('tutorBody').querySelector('.tutor-actions'));
   }
 
   async function loadPlan(job) {
@@ -74,9 +129,7 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
       if (!job.choice) plans.set(job.position,plan);
     }
     job.plan = plan;
-    displayPlan();
-    drawBoard();
-    reveal($('tutorBody').querySelector('.tutor-actions'));
+    redraw();
   }
 
   function sync(enabled,position,choice) {
@@ -93,7 +146,7 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
       subject = {position,choice:choice ? {r:choice.r,c:choice.c} : null,alternative};
       loadPlan(subject);
     }
-    $('tutorBody').hidden = $('quitTutor').hidden = !!route;
+    $('coachStyle').hidden = $('tutorBody').hidden = $('quitTutor').hidden = !!route;
     $('routeBody').hidden = !route;
     if (route) displayFrame();
   }
@@ -160,14 +213,14 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
     $('routeSide').textContent = '你执' + player + ' · ' + (goal?.label || '终局估算');
     $('routeStatus').textContent = !done && batch.probe ? '再试 ' + point(batch.probe) + ' · 第 ' + batch.total + ' 手' :
       !done ? '正在比较 ' + completed + ' / ' + lines.length :
-      result ? '你的终局估分 · 含贴目' : '比较中断';
+      result ? '单次推演估分 · 含贴目' : '比较中断';
     const buttons = $('routeChoices').children;
     lines.forEach((item,i) => {
       const button = buttons[i];
       const fixed = repair && i === index;
       const shown = fixed ? repair : item;
       const tag = fixed ? '改走' : item.role === 'custom' ? '自选' : item.role === 'risk' ? '易错' :
-        i === chosen ? (result.winning ? '制胜' : '推荐') :
+        i === chosen ? '推荐' :
         item.role === 'main' && !done ? '推荐' : '对照';
       button.dataset.role = fixed ? 'repair' : item.role;
       button.setAttribute('aria-pressed',i === index);
@@ -193,7 +246,7 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
     } else if (result && chosen >= 0 && !result.winning && lines[chosen].edge < 0) {
       reason = '暂未找到领先的稳妥路线。' + lines[chosen].note;
     } else if (result && chosen !== index && result.winning && active.edge < 0) {
-      reason = '试试 ' + point(lines[chosen].move) + '，这条变化能让你领先。' + lines[chosen].note;
+      reason = '试试 ' + point(lines[chosen].move) + '，这次推演中你能领先。' + lines[chosen].note;
     } else if (chosen === index && result?.winning && subject.plan.advice.key === 'fight') {
       const [,reply,next] = active.moves;
       reason = '有机会反超。' + (next && !reply.pass && !next.pass ?
@@ -201,14 +254,22 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
     } else if (result?.update && index === chosen) {
       reason = '比较后改选 ' + point(active.move) + '。' + reason;
     } else if (result?.winning && index === chosen && lines.some(item=>item.edge>active.edge)) {
-      reason = '这手当前较稳。' + reason + '终局目差还取决于后续应手。';
+      reason = reason + '推荐时也考虑了对手的其他应法。';
     }
     $('routeReason').textContent = reason;
+    const replies = $('routeReplies');
+    if (replies.dataset.line !== String(index) || !replies.hasChildNodes()) {
+      replies.dataset.line = index;
+      replies.innerHTML = responses(active);
+    }
+    replies.hidden = !!repair || step > 1;
     const first = line.moves[0];
     $('applyRoute').hidden = !!first.pass;
     $('applyRoute').textContent = (step > 1 ? '选首手 ' : '选中 ') + point(first);
 
     $('routeSwing').hidden = !swing;
+    $('noSwing').hidden = !!swing;
+    $('noSwing').textContent = active.summary || done ? '这条路线暂时没有明显的转折。' : '还在推演，算完后会检查有没有关键转折。';
     if (!swing) return;
     $('routeSwing').dataset.kind = repair ? 'repair' : swing.kind;
     $('swingTitle').textContent = repair ? '换一手试试' : '关键转折 · ' + swing.title;
@@ -236,12 +297,14 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
     $('routePrev').disabled = step === 0;
     $('routeNext').disabled = step === moves.length;
     $('routeMap').setAttribute('aria-pressed',map);
-    $('routeTitle').textContent = move ? '第 ' + step + ' 手 · ' + color(move) + ' ' + point(move) : '起点 · 当前局面';
+    $('routeTitle').textContent = move ? '推演第 ' + step + ' 手 · ' + color(move) + ' ' + point(move) : '起点 · 当前局面';
     $('routeNote').textContent = move ? move.note : subject.plan.summary;
 
     const jumps = new Map([['起点',0]]);
     moves.forEach((m,i) => { if (!jumps.has(m.stage)) jumps.set(m.stage,i+1); });
     if (!computing) jumps.set(summary?.over ? '终局' : '末手',moves.length);
+    $('jumpEnd').textContent = summary?.over ? '看终局' : '看末手';
+    $('jumpEnd').disabled = computing;
     const roles = [...jumps.keys()].join();
     const row = $('routeJumps');
     if (row.dataset.roles !== roles) {
@@ -255,7 +318,7 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
     }
 
     let msg = map ? '黑白方块标出双方可能围住的地。空白处还没定下来。' :
-      '数字标出最近六手。每条线只演示一种应法，估分未扣死子。';
+      (prefs.planMarks ? '数字标出最近六手。' : '') + '每条线只演示一种应法，估分未扣死子。';
     if (computing) msg = '正在向后推演，已算到第 ' + moves.length + ' 手。';
     else if (!summary) msg = '推演中断，可以回到原局再试。';
     else if (!summary.over) msg = (summary.reason === 'cycle' ? '出现重复局面' : '达到推演手数上限') + '，未推至终局。';
@@ -282,7 +345,8 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
   function revealBoard() {
     const top = $('mainCanvas').getBoundingClientRect().top;
     if (top < 0) window.scrollBy(0,Math.floor(top-7));
-    else reveal($('routeTitle'));
+    const tab = $('routeBody').dataset.tab;
+    reveal($(tab === 'compare' ? 'routeChoices' : tab === 'swing' ? 'swingTitle' : 'routeNote'));
   }
 
   function append(line,part) {
@@ -316,6 +380,8 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
       get summary() { return this.line.summary; },
       get computing() { return this.repairing || (!batch.done && (this.follow || !this.summary)); }
     };
+    $('routeReplies').replaceChildren();
+    selectTab(compare ? 'compare' : 'play');
     $('routeChoices').innerHTML = batch.lines.map(() =>
       '<button><b></b><span></span></button>').join('');
     const prefer = !job.choice && (auto || compare);
@@ -398,9 +464,30 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
     if (top < 0) window.scrollBy(0,Math.floor(top-7));
     reveal($('tutorBody').querySelector('.tutor-actions'));
   }
+  function selectTab(name) {
+    $('routeBody').dataset.tab = name;
+    for (const button of $('routeTabs').children) button.setAttribute('aria-pressed',button.dataset.tab === name);
+  }
+  $('routeTabs').onclick = e => {
+    if (!e.target.dataset.tab) return;
+    selectTab(e.target.dataset.tab);
+    revealBoard();
+  };
+  $('jumpEnd').onclick = () => { pause(); goTo(route.moves.length); revealBoard(); };
+  $('coachStyle').value = prefs.coachStyle;
+  $('coachStyle').onchange = e => {
+    prefs.coachStyle = e.target.value;
+    if (subject) levels.delete(subject.position);
+    save();
+    redraw();
+  };
   $('tutorBody').onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
+    if (button.id === 'askClue' || button.id === 'askAnswer') {
+      levels.set(subject.position,button.id === 'askClue' ? 1 : 2);
+      return redraw();
+    }
     if (button.dataset.ply) startRoute(Number(button.dataset.ply),false);
     if (button.id === 'simulateAll') startRoute(1,true);
     if (button.id === 'compareRoutes') startRoute(1,false,true);
@@ -451,15 +538,16 @@ function createTeaching({$, core, engine, drawBoard, refresh, select, exit, reve
   $('leaveRoute').onclick = leave;
   $('quitTutor').onclick = exit;
   return {
-    sync, discard, leave, pause,
+    sync, discard, leave, pause, redraw,
     expectedReply(move) {
       const line = subject?.plan?.moves;
-      return line && same(line[0],move) ? line[1] : undefined;
+      return line && isDirect() && same(line[0],move) ? line[1] : undefined;
     },
     get view() { return route; },
-    get marker() {
-      const first = subject?.plan?.moves[0];
-      return first && !subject.choice && !first.pass ? first : null;
+    get path() {
+      if (!subject?.plan || !isDirect()) return null;
+      const count = $('tutorBody').querySelector('details')?.open ? 4 : 1;
+      return {moves:subject.plan.moves.slice(0,count),preview:!!subject.choice};
     }
   };
 }

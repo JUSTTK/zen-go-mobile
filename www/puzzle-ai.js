@@ -178,10 +178,109 @@ function createPuzzleAI(core) {
     return {r:best.r,c:best.c,note:describe(best,color)};
   }
 
+  // Only closed problems built by eyes() have a known boundary. Read every
+  // local defense (including tenuki) before claiming a forced capture. A ko,
+  // depth cutoff or exhausted budget is unresolved, never a negative verdict.
+  function readEnclosure(game,item) {
+    const owner = item.topic === '做眼' ? BLACK : WHITE;
+    const [r,c] = owner === BLACK ? item.black[0] : item.white[0];
+    const space = item.space;
+    let budget = 420;
+    const memo = new Map();
+    function search(board,depth) {
+      if (board.board[r][c] !== owner) return 'dead';
+      if (!depth || budget-- <= 0 || board.ko || board.over) return null;
+      const key = [board.turn,depth,...space.map(([i,j]) => board.board[i][j])].join('');
+      if (memo.has(key)) return memo.get(key);
+      const group = board.getGroup(r,c);
+      const wall = new Set(group.stones.map(p => square(...p)));
+      const liberties = [...group.liberties];
+      const eyes = liberties.filter(k =>
+        board.neighbors(k >> 5,k % 32).every(p => wall.has(square(...p))));
+      if (eyes.length >= 2) return 'alive';
+      const defender = board.turn === owner;
+      const desired = defender ? 'alive' : 'dead';
+      let result = defender ? 'dead' : null;
+      for (const pos of defender ? [...space,null] : space) {
+        if (pos && board.board[pos[0]][pos[1]]) continue;
+        const next = board.clone();
+        if (!(pos ? next.play(...pos) : next.pass()).ok) continue;
+        const verdict = search(next,depth-1);
+        if (verdict === desired) {
+          result = desired;
+          break;
+        }
+        if (!verdict) result = null;
+      }
+      memo.set(key,result);
+      return result;
+    }
+    return search(game,12);
+  }
+
+  // Score only explicit tasks. A legal variation that the reader cannot
+  // settle remains playable without adding a mistake to the learner's record.
+  function judge(game,item,r,c) {
+    const unknown = {type:'unknown',note:comment(game,item,r,c)};
+    const next = game.clone();
+    const result = next.play(r,c);
+    if (!result.ok || game.turn !== BLACK) return unknown;
+    const success = note => ({type:'success',note});
+    const miss = note => ({type:'miss',note});
+    const rule = item.rule;
+    if (rule) {
+      const {kind,targets,count} = rule;
+      if (kind === 'capture') {
+        const n = result.captured.length;
+        return n >= count ? success('一手提了 ' + n + ' 子，达成目标。') :
+          miss((n ? '这手只提了 ' + n + ' 子。' : '这手没有提子。') + '试着一手提走 ' + count + ' 子。');
+      }
+      const group = next.getGroup(...targets[0]);
+      const air = group.liberties.size;
+      if (kind === 'air') return air >= count ?
+        success('原来的黑棋现在有 ' + air + ' 口气，这个方向也可以。') :
+        miss('原来的黑棋有 ' + air + ' 口气。目标是 ' + count + ' 口。');
+      if (kind === 'atari') return air === 1 ?
+        success('白棋只剩一口气，从这一边打吃也对。') :
+        miss('白棋还有 ' + air + ' 口气，找一个紧挨白棋的空点。');
+      if (kind === 'connect') {
+        const joined = targets.every(([i,j]) => group.stones.some(([y,x]) => i === y && j === x));
+        if (!joined) return miss('黑棋还分成几块。要沿着横线或竖线连起来。');
+        return air >= count ? success('黑棋已经连成一块，共有 ' + air + ' 口气。') :
+          miss('连上了，但只有 ' + air + ' 口气。再找一条出路。');
+      }
+      if (kind === 'net' && game.board[item.white[0][0]][item.white[0][1]] === WHITE &&
+          game.getGroup(...targets[0]).liberties.size === 2 && air === 1) {
+        return miss('这是直接打吃。这题练“枷”，先留给白棋两口气，在外面堵住两条路。');
+      }
+    }
+    if (item.space) {
+      const defend = item.topic === '做眼';
+      const reading = readEnclosure(next,item);
+      if (reading === (defend ? 'dead' : 'alive')) return miss(defend ?
+        '在这片空地里，白棋能继续紧气，最后提掉这块黑棋。' :
+        '白棋还能隔出两只眼。想想它下一手会抢哪里。');
+      // A longer task (e.g. sacrifice three stones then capture) cannot be
+      // marked complete merely because the opponent's group can be killed.
+      if (reading && item.solutions[0].length === 1) return success(defend ?
+        '同一块黑棋围住了两只独立的眼。' : '局部推演中，白棋怎样补也挡不住黑棋提走整块。');
+    }
+    return unknown;
+  }
+
+  function hint(game,item) {
+    // On the untouched board, honor constraints such as "do not give atari".
+    // Once play has diverged, calculate from the new position instead.
+    if (item.rule && game.turn === BLACK && !game.lastMove && !game.over) {
+      const [r,c] = item.solutions[0][0];
+      if (game.isLegal(r,c).ok) return {r,c,note:item.hints[0]};
+    }
+    return pick(game,item,BLACK);
+  }
+
   return {
     reply:(game,item) => pick(game,item,WHITE),
-    hint:(game,item) => pick(game,item,BLACK),
-    comment
+    hint, judge, comment
   };
 }
 

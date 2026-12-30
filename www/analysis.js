@@ -2,13 +2,13 @@
 // Ordinary opponents don't need the tutor code. The tutor has its own job
 // queue, so cancelling a simulation cannot discard a real move.
 function createAnalysis(core, makeTutor = null, makeReview = null) {
-  function* solve(api, tutor, {position, task, level, preferred, prefix, plan}) {
+  function* solve(api, tutor, {position, task, level, style, preferred, prefix, plan}) {
     const game = Object.assign(new api.GoEngine(position.size),position);
     if (task === 'plan') return tutor.plan(game,preferred);
     if (task === 'simulate') return yield* tutor.simulate(game,prefix);
     if (task === 'compare') return yield* tutor.compare(game,plan);
     if (task === 'hints') return api.analyzePosition(game,5,3);
-    return api.chooseAIMove(game,level);
+    return api.chooseAIMove(game,level,style);
   }
   let worker, pending, disabled = !window.Worker;
   function finish(value) {
@@ -86,7 +86,7 @@ function createAnalysis(core, makeTutor = null, makeReview = null) {
   }
   return {
     stop,
-    run: (game,level,hints = false) => submit(game,{task:hints ? 'hints' : 'move', level}),
+    run: (game,level,hints = false,style = 'balanced') => submit(game,{task:hints ? 'hints' : 'move', level,style}),
     plan: (game,preferred) => submit(game,{task:'plan',preferred}),
     compare: (game,plan,progress) => submit(game,{task:'compare',plan},progress),
     simulate: (game,prefix,progress) => submit(game,{task:'simulate',prefix},progress)

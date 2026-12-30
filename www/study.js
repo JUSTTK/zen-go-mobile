@@ -1,6 +1,34 @@
+function studyDay(date) {
+  return date.getFullYear()*10000 + (date.getMonth()+1)*100 + date.getDate();
+}
+
+// Count only assessed attempts. Replaying a demonstration or exploring a
+// variation that cannot be evaluated does not lower the learner's results.
+function trackStudy(progress,kind,id,correct,date=new Date()) {
+  const data = progress.study ||= {puzzles:{},lessons:{},calendar:{}};
+  const entry = data[kind][id] ||= {wins:0,misses:0,streak:0};
+  entry[correct ? 'wins' : 'misses']++;
+  entry.streak = correct ? entry.streak+1 : 0;
+  entry.last = studyDay(date);
+  data.calendar[entry.last] = (data.calendar[entry.last] || 0)+1;
+  const due = new Date(date);
+  due.setDate(due.getDate() + [0,1,3,7,14][Math.min(4,entry.streak)]);
+  entry.due = studyDay(due);
+}
+
+function studyReview(items,records,day) {
+  const priority = item => {
+    const stats = records?.[item.id];
+    if (!stats || stats.due > day) return -1;
+    return (stats.streak ? 0 : 5) + stats.misses/(stats.wins+1) + 1/(stats.streak+1);
+  };
+  return items.filter(item=>priority(item)>=0).sort((a,b)=>priority(b)-priority(a) ||
+    records[a.id].due-records[b.id].due);
+}
+
 // A day's selection stays stable across reloads, even as the learner improves.
 function dailyPractice(puzzles, progress, date = new Date()) {
-  const day = date.getFullYear() * 10000 + (date.getMonth()+1) * 100 + date.getDate();
+  const day = studyDay(date);
   const current = progress.daily;
   if (current?.day === day && Array.isArray(current.done) && current.ids?.length === 3 &&
       current.ids.every(id => puzzles.some(p => p.id === id))) return current;
@@ -20,7 +48,10 @@ function dailyPractice(puzzles, progress, date = new Date()) {
     topics.add(item.topic);
   }
   const fresh = puzzles.filter(p => !solved.has(p.id));
-  pick(puzzles.filter(p => mistakes.has(p.id)));
+  const due = studyReview(puzzles,progress.study?.puzzles,day);
+  const wrong = puzzles.filter(p => mistakes.has(p.id));
+  const first = due.find(p => mistakes.has(p.id)) || (wrong.length && wrong[day % wrong.length]) || due[0];
+  if (first) pick([first]);
   if (!ids.length) pick(fresh.filter(p => levels.indexOf(p.tier) <= tier));
   pick(fresh.filter(p => p.tier === levels[tier]));
   pick(fresh.filter(p => p.tier === levels[Math.min(tier + 1, 3)]));
@@ -66,7 +97,58 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
     return dailyMode && replay ? {...today,done:replay} : today;
   }
 
+  function renderReport() {
+    const today = new Date(), day = studyDay(today);
+    const {calendar={},puzzles:results={},lessons:quizzes={}} = progress.study || {};
+    const week = $('studyWeek');
+    week.replaceChildren();
+    let days = 0;
+    for (let i=6;i>=0;i--) {
+      const date = new Date(today);
+      date.setDate(date.getDate()-i);
+      const attempts = calendar[studyDay(date)] || 0;
+      if (attempts) days++;
+      const cell = document.createElement('span');
+      cell.className = attempts ? 'practiced' : '';
+      cell.textContent = i ? '周' + '日一二三四五六'[date.getDay()] : '今天';
+      cell.setAttribute('aria-label',cell.textContent + '，作答 ' + attempts + ' 次');
+      week.append(cell);
+    }
+    $('reportSummary').textContent = '近 7 天练习 ' + days + ' 天';
+    const due = studyReview(puzzles,results,day);
+    const weak = due[0] || puzzles.find(p=>progress.wrongPuzzles.includes(p.id));
+    const topics = new Map();
+    for (const p of puzzles) {
+      const s = results[p.id];
+      if (!s) continue;
+      const group = topics.get(p.topic) || {wins:0,misses:0};
+      group.wins += s.wins;
+      group.misses += s.misses;
+      topics.set(p.topic,group);
+    }
+    const focus = [...topics].filter(([,s])=>s.misses).sort((a,b)=>
+      b[1].misses/(b[1].wins+1)-a[1].misses/(a[1].wins+1))[0];
+    const next = weak || puzzles.find(p=>p.topic === focus?.[0] && !progress.solvedPuzzles.includes(p.id)) ||
+      puzzles.find(p=>!progress.solvedPuzzles.includes(p.id)) || puzzles[0];
+    const related = studyReview(lessons,quizzes,day)[0] || lessons.find(l=>l.practice === next.id) ||
+      lessons.find(l=>puzzles.some(p=>p.id === l.practice && p.topic === next.topic)) ||
+      lessons.find(l=>!progress.doneLessons.includes(l.id)) || lessons[0];
+    const intro = focus ? '「' + focus[0] + '」有 ' + focus[1].misses + ' 次没达成目标。' : '';
+    $('studyAdvice').textContent = intro + (weak ? '今天先复习' : '下一题建议练') +
+      '「' + next.title + '」。' + (due.length ? '到期复习 ' + due.length + ' 题。' : '') +
+      '自由试下和演示不计成绩。';
+    $('reviewWeak').textContent = weak ? '重练这题' : '练下一题';
+    $('reviewWeak').onclick = () => {
+      resetFilters();
+      puzzle.load(puzzles.indexOf(next));
+      window.scrollTo(0,0);
+    };
+    $('reviewLesson').textContent = '第 ' + (lessons.indexOf(related)+1) + ' 课 · ' + related.title;
+    $('reviewLesson').onclick = () => openLesson(related.id);
+  }
+
   function renderDaily() {
+    renderReport();
     const {ids,done} = currentSet();
     $('dailyStart').classList.toggle('selected',dailyMode);
     const left = ids.filter(id => !done.includes(id));
@@ -230,14 +312,18 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
       const button = document.createElement('button');
       button.textContent = 'ABC'[i] + '  ' + option;
       button.onclick = () => {
+        if (button.disabled) return;
         const correct = i === quiz.answer;
+        trackStudy(progress,'lessons',lesson.item.id,correct);
+        save();
+        renderReport();
         button.className = correct ? 'active' : 'wrong';
         $('quizResult').className = correct ? '' : 'warn';
         $('quizResult').textContent = correct ? '答对了！' + quiz.explain : '再想一想。' + quiz.explain;
         cue(correct ? 'complete' : 'retry');
         if (correct) {
           setMastered(true);
-          for (const b of answers.children) if (b !== button) b.disabled = true;
+          for (const b of answers.children) b.disabled = true;
         }
       };
       answers.append(button);
@@ -273,9 +359,10 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
         } else this.tryMove(pt);
       };
     }
-    load(index) {
+    load(index,orientation=0) {
       this.index = index;
-      const item = this.item = this.items[index];
+      this.orientation = orientation;
+      const item = this.item = orientation ? window.ZEN_VARIANTS[index][orientation-1] : this.items[index];
       progress[this.key] = item.id;
       save();
       if (this.isPuzzle) {
@@ -285,7 +372,11 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
         $('pzTier').textContent = item.tier;
         $('pzGoal').textContent = item.goal;
         $('pzDesc').textContent = item.desc;
-        $('pzCounter').textContent = '黑先 · 第 ' + (index + 1) + ' / ' + puzzles.length + ' 题';
+        const variants = window.ZEN_VARIANTS?.[index] || [];
+        $('btnVariant').hidden = !variants.length;
+        $('btnVariant').textContent = orientation === variants.length ? '回原题' : '换方向';
+        $('pzCounter').textContent = '黑先 · 第 ' + (index + 1) + ' / ' + puzzles.length + ' 题' +
+          (orientation ? ' · 变式 ' + orientation : '');
         renderPuzzles();
       } else {
         $('lessonTitle').textContent = item.title;
@@ -318,7 +409,9 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
       this.board.reset(9);
       for (const [r,c] of this.item.black) this.board.board[r][c] = 1;
       for (const [r,c] of this.item.white) this.board.board[r][c] = 2;
-      this.lines = this.isPuzzle ? this.item.solutions : [this.item.demo];
+      this.lessonPaths = this.isPuzzle ? [] : [this.item,...(this.item.alternatives || [])];
+      this.lines = this.isPuzzle ? this.item.solutions : this.lessonPaths.map(path=>path.demo);
+      this.alternateNote = '';
       this.step = 0;
       this.marker = null;
       this.renderer.group = null;
@@ -405,7 +498,8 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
     }
     instruction() {
       if (this.isPuzzle) return this.item.hints[this.step / 2];
-      return this.step === 0 ? this.item.tip : this.item.followups[this.step / 2 - 1];
+      const path = this.lessonPaths.find(item=>item.demo === this.lines[0]);
+      return this.step === 0 ? this.item.tip : path.followups[this.step / 2 - 1];
     }
     playStep(move) {
       this.renderer.group = null;
@@ -419,7 +513,8 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
       }
       this.marker = null;
       const point = move?.pass ? '停一手' : position([r,c]);
-      const note = (color === 1 ? '黑 ' : '白 ') + point + ' · ' + (move ? move.note : this.item.steps[this.step]);
+      const path = this.isPuzzle ? this.item : this.lessonPaths.find(item=>item.demo === this.lines[0]);
+      const note = (color === 1 ? '黑 ' : '白 ') + point + ' · ' + (move ? move.note : path.steps[this.step]);
       this.step++;
       this.draw();
       if (!move?.pass) this.renderer.animateMove(r,c,color,result.captured);
@@ -478,7 +573,8 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
     // Checkpoint before the player's move. One undo restores the entire
     // exchange, including any captures, a ko ban and still-valid solutions.
     remember() {
-      this.rounds.push({board:this.board.clone(),step:this.step,lines:this.lines,demoMode:this.demoMode});
+      this.rounds.push({board:this.board.clone(),step:this.step,lines:this.lines,demoMode:this.demoMode,
+        alternateNote:this.alternateNote});
     }
     rewind(index) {
       if (!this.rounds[index]) return;
@@ -496,9 +592,9 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
         const point = this.lines[0][this.step-1];
         this.showDemoStep('黑 ' + position(point) + ' · ' + this.item.steps[this.step-1]);
       } else if (this.finished) {
-        this.tell('答对了！' + this.item.winMsg + ' 点“继续下”试试后续。');
+        this.tell('答对了！' + (this.alternateNote || this.item.winMsg) + ' 点“继续下”试试后续。');
         this.message.classList.add('success');
-      } else if (returning) this.tell('已回到题解。' + (this.manualTrial ? '轮到黑棋。' : this.step ? this.instruction() : this.item.failMsg));
+      } else if (returning) this.tell('已回到题解。' + (this.manualTrial ? '轮到黑棋。' : this.instruction()));
       else this.tell('已悔棋。轮到黑棋，换个点试试。');
     }
     beginTrial(manual = false) {
@@ -516,11 +612,13 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
     }
     // Departing from the recorded lines starts a live variation. Free play
     // never advances the puzzle or daily checklist, even after a capture.
-    tryFurther(move) {
+    tryFurther(move,judgement) {
       if (this.busy || this.board.over) return;
       const starting = this.branch < 0;
       const exploring = starting && !this.finished;
-      if (exploring && !progress.solvedPuzzles.includes(this.item.id)) {
+      const miss = exploring && judgement?.type === 'miss';
+      if (miss) {
+        trackStudy(progress,'puzzles',this.item.id,false);
         add(progress.wrongPuzzles,this.item.id);
         save();
         renderPuzzles();
@@ -540,7 +638,8 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
         this.hint.disabled = this.board.over;
         this.updatePuzzleControls();
         const help = this.board.over ? '双方都停了一手。可悔棋或返回。' :
-          exploring ? '这条路线在题解之外，可继续试下或回到题解。' : '轮到黑棋。';
+          miss ? '这手没达成目标，已收入错题。可以继续试下。' :
+          exploring ? '题解未收录这条变化，暂不判错。可继续试下。' : '轮到黑棋。';
         this.tell([black,white,help].filter(Boolean).join('\n'));
       };
       if (this.board.over) finish();
@@ -556,19 +655,27 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
       if (this.board.over) return this.tell('试下结束。可悔棋或返回。');
       const check = this.board.isLegal(r,c);
       if (!check.ok) return this.tell(check.reason,true);
-      const lines = this.branch >= 0 ? [] : this.lines.filter(line => line[this.step][0] === r && line[this.step][1] === c);
-      if (!lines.length) {
-        if (this.isPuzzle) return this.tryFurther({r,c,note:puzzleAI.comment(this.board,this.item,r,c)});
+      let lines = this.branch >= 0 ? [] : this.lines.filter(line => line[this.step][0] === r && line[this.step][1] === c);
+      let alternate;
+      if (!lines.length && this.isPuzzle) {
+        if (this.branch >= 0) return this.tryFurther({r,c,note:puzzleAI.comment(this.board,this.item,r,c)});
+        const verdict = puzzleAI.judge(this.board,this.item,r,c);
+        if (verdict.type !== 'success') return this.tryFurther({r,c,note:verdict.note},verdict);
+        // Equivalent solutions are valid for this attempt only.
+        alternate = verdict.note;
+        lines = [this.lines[0].slice(0,this.step).concat([[r,c]])];
+      } else if (!lines.length) {
         cue('retry');
         const help = this.step ? this.instruction() : '这个点可以下。跟着本课练一练。' + this.item.tip;
         return this.tell(position([r,c]) + ' · ' + help, true);
       }
       if (this.isPuzzle) this.remember();
+      if (alternate) this.alternateNote = alternate;
       this.lines = lines;
       this.busy = true;
       this.resetHint();
       this.hint.disabled = true;
-      const note = this.playStep();
+      const note = this.playStep(alternate ? {r,c,note:alternate} : null);
       const reply = () => {
         let text = note;
         if (this.step < this.lines[0].length) {
@@ -587,6 +694,7 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
         }
         const finished = this.step === this.lines[0].length;
         if (finished && this.isPuzzle) {
+          trackStudy(progress,'puzzles',this.item.id,true);
           add(progress.solvedPuzzles,this.item.id);
           remove(progress.wrongPuzzles,this.item.id);
           const today = daily();
@@ -595,7 +703,7 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
           if (this.canvas.clientWidth) cue(dailyMode && currentSet().done.length === 3 ? 'complete' : 'correct');
           save();
           renderPuzzles();
-          this.tell('答对了！' + this.item.winMsg + ' 点“继续下”试试后续。');
+          this.tell('答对了！' + (this.alternateNote || this.item.winMsg) + ' 点“继续下”试试后续。');
           this.message.classList.add('success');
         } else if (finished) {
           this.tell(text + '\n练习完成，做道小测巩固一下吧。');
@@ -619,6 +727,11 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
 
   const puzzle = new Session(true);
   const lesson = new Session(false);
+  $('btnVariant').onclick = () => {
+    const count = window.ZEN_VARIANTS[puzzle.index].length;
+    puzzle.load(puzzle.index,(puzzle.orientation+1)%(count+1));
+    toast(puzzle.orientation ? '换个方向练，目标不变。' : '已回到原题。');
+  };
   $('btnExplore').onclick = () => puzzle.beginTrial(true);
   $('btnPzUndo').onclick = () => puzzle.demoMode ? puzzle.tryFurther() : puzzle.rewind(puzzle.rounds.length-1);
   $('btnPzReturn').onclick = () => puzzle.rewind(puzzle.branch);
@@ -670,7 +783,7 @@ function setupStudy({ $, GoEngine, GoBoardRenderer, coordStr, progress, save, so
   };
   $('randomPz').onclick = () => {
     const pool = puzzles.filter(matches);
-    const rest = pool.filter(p => p !== puzzle.item);
+    const rest = pool.filter(p => p.id !== puzzle.item.id);
     const choices = rest.length ? rest : pool;
     if (!choices.length) return toast('当前筛选下没有题目。');
     puzzle.load(puzzles.indexOf(choices[Math.floor(Math.random()*choices.length)]));

@@ -51,7 +51,7 @@ test('题库接近完成时覆盖剩下的新题，全部做完后仍可复习�
 // Exercise the actual click handlers and timers without relying on a browser.
 // Use the real rule engine and a predictable reply so these tests cover the
 // study flow independently of tactical move ordering.
-function practice(id, white = {r:4,c:5,note:'接出白子。'}) {
+function practice(id, white = {r:4,c:5,note:'接出白子。'},lastLesson) {
   const noop = () => {};
   const element = () => ({
     value:'',style:{},clientWidth:320,
@@ -62,14 +62,14 @@ function practice(id, white = {r:4,c:5,note:'接出白子。'}) {
   const elements = {};
   const $ = key => elements[key] ||= element();
   const timers = new Set();
-  const tab = {ZEN_PUZZLES:puzzles,addEventListener:noop};
+  const tab = {ZEN_PUZZLES:puzzles,ZEN_VARIANTS:window.ZEN_VARIANTS,addEventListener:noop};
   runInNewContext(source('lessons.js'),{window:tab});
   const setupStudy = runInNewContext(source('study.js') + '\nsetupStudy',{
     window:tab, goIcon:() => '',Option:class {},matchMedia:() => ({matches:false}),
     document:{createElement:element,addEventListener:noop,querySelectorAll:() => []},
     setTimeout(fn) { timers.add(fn); return fn; },clearTimeout:fn => timers.delete(fn)
   });
-  const progress = {lastPuzzle:id,solvedPuzzles:[],wrongPuzzles:[],doneLessons:[],viewedPuzzles:[],favorites:[]};
+  const progress = {lastPuzzle:id,lastLesson,solvedPuzzles:[],wrongPuzzles:[],doneLessons:[],viewedPuzzles:[],favorites:[]};
   class Renderer {
     constructor(canvas) { this.canvas = canvas; }
     render(board,opts) { Object.assign(this.canvas,{board,...opts}); }
@@ -78,6 +78,7 @@ function practice(id, white = {r:4,c:5,note:'接出白子。'}) {
     animateMove() {}
   }
   const puzzleAI = {
+    judge:require('../www/puzzle-ai.js')(require('../www/engine.js')).judge,
     comment() { return '黑棋试下。'; },
     reply(game) { assert.equal(game.turn,2); return white; },
     hint(game) { assert.equal(game.turn,1); return {r:4,c:6,note:'从右边挡住。'}; }
@@ -204,4 +205,86 @@ test('即时回提仍受劫禁限制，从自由试下返回时恢复禁着点�
   $('btnPzReturn').onclick();
   assert.deepEqual(board(),original);
   assert.equal(progress.solvedPuzzles.length,0);
+});
+
+test('题解没有收录的招法，能按数气、打吃和连接目标通过，演示保持不变', () => {
+  for (const [id,r,c] of [['p65',3,4],['p67',3,5],['p69',5,3]]) {
+    const {$,play,board,progress,idle} = practice(id);
+    const item = lookup(id);
+    assert.ok(!item.solutions.some(line=>line[0][0]===r && line[0][1]===c));
+    play(r,c);
+    idle();
+    assert.deepEqual(progress.solvedPuzzles,[id]);
+    assert.equal(progress.wrongPuzzles.length,0);
+    assert.ok($('pzSandbox').hidden);
+    assert.equal(board().board[r][c],1);
+    assert.match($('pzFeedback').textContent,/答对/);
+    $('btnPzUndo').onclick();
+    assert.equal(board().board[r][c],0);
+    $('btnPzAnswer').onclick();
+    const [i,j] = item.solutions[0][0];
+    assert.equal(board().board[i][j],1);
+  }
+});
+
+test('多手题未能判定的分支继续实战，不把未收录当作错误', () => {
+  const {$,play,progress,reply} = practice('p2',{pass:true,note:'停一手。'});
+  play(0,0);
+  reply();
+  assert.match($('pzFeedback').textContent,/暂不判错/);
+  assert.equal(progress.wrongPuzzles.length,0);
+  assert.equal(progress.study,undefined);
+});
+
+test('换方向同步变换提示和答案，和原题共用学习记录', () => {
+  const {$,play,progress} = practice('p1');
+  $('btnVariant').onclick();
+  const item = window.ZEN_VARIANTS[puzzles.indexOf(lookup('p1'))][0];
+  const [r,c] = item.solutions[0][0];
+  $('btnPzHint').onclick();
+  $('btnPzHint').onclick();
+  assert.equal($('tsumegoCanvas').highlight.r,r);
+  assert.equal($('tsumegoCanvas').highlight.c,c);
+  play(r,c);
+  assert.equal(progress.study.puzzles.p1.wins,1);
+  assert.deepEqual(progress.solvedPuzzles,['p1']);
+});
+
+test('第 16 课 E9 和 D9 都能练到底，后续讲解与应手左右一致', () => {
+  for (const [first,replyAt,last,side] of [[4,3,2,'左'],[3,4,5,'右']]) {
+    const {$,reply} = practice('p1',undefined,'l30');
+    const canvas = $('lessonCanvas');
+    canvas.onclick({r:0,c:first});
+    reply();
+    assert.equal(canvas.board.board[0][replyAt],2);
+    assert.ok($('lessonTask').textContent.includes(side));
+    canvas.onclick({r:0,c:last});
+    assert.equal(canvas.board.board[0][replyAt],0);
+    assert.ok($('lessonQuiz').open);
+  }
+});
+
+test('最后一课可以先提也能先救，实战结果分别讲解', () => {
+  for (const [r,c,expected] of [[4,7,/丢两子/],[5,0,/没丢子/]]) {
+    const {$,reply} = practice('p1',undefined,'l8');
+    $('lessonCanvas').onclick({r,c});
+    reply();
+    assert.match($('lessonTip').textContent,expected);
+    assert.ok($('lessonQuiz').open);
+  }
+});
+
+test('复习记录按本地日期跨年，到期题进入次日练习，连续答对延长复习间隔', () => {
+  const track = runInNewContext(source('study.js') + '\ntrackStudy');
+  const progress = {solvedPuzzles:['p1']};
+  track(progress,'puzzles','p1',true,date);
+  assert.equal(progress.study.puzzles.p1.due,20270101);
+  const nextDay = new Date(2027,0,1);
+  assert.equal(daily(puzzles,progress,nextDay).ids[0],'p1');
+  track(progress,'puzzles','p1',true,nextDay);
+  assert.equal(progress.study.puzzles.p1.due,20270104);
+  assert.equal(Object.keys(progress.study.calendar).length,2);
+  track(progress,'puzzles','p1',false,nextDay);
+  assert.equal(progress.study.puzzles.p1.streak,0);
+  assert.equal(progress.study.puzzles.p1.due,20270101);
 });

@@ -36,11 +36,11 @@ function replay(id, count) {
 test('保留旧题进度，四个难度都有完整的题干、提示和逐手解释', () => {
   const ids = new Set(puzzles.map(p => p.id));
   assert.equal(ids.size, puzzles.length);
-  for (let i = 1; i <= 64; i++) assert.ok(ids.has('p' + i));
+  for (let i = 1; i <= 80; i++) assert.ok(ids.has('p' + i));
   for (const tier of ['启蒙', '初级', '中级', '高级']) {
-    assert.ok(puzzles.filter(p => p.tier === tier).length >= 16, tier);
+    assert.ok(puzzles.filter(p => p.tier === tier).length >= 20, tier);
   }
-  assert.deepEqual([...new Set(puzzles.map(p => p.topic))].sort(), ['提子', '救棋', '做眼', '破眼', '对杀', '打劫', '征子', '手筋'].sort());
+  assert.deepEqual([...new Set(puzzles.map(p => p.topic))].sort(), ['提子', '救棋', '做眼', '破眼', '对杀', '打劫', '征子', '手筋', '打吃', '取舍', '数气', '连接'].sort());
   for (const p of puzzles) {
     assert.ok([p.title, p.goal, p.desc, ...p.hints, p.winMsg, p.failMsg, ...p.steps].every(s => s.trim()), p.id);
     assert.ok(p.solutions.length, p.id);
@@ -60,6 +60,8 @@ test('逐条回放所有变化，检查落子、提子和轮次', () => {
     p53: [0, 0, 1], p54: [0, 0, 10], p55: [...Array(8).fill(0), 6], p56: [0, 0, 0, 0, 4], p57: [0, 0, 1],
     p59: [0, 0, 0, 2, 0, 1, 15], p60: [0, 1, 5], p61: [0, 0, 8],
     p63: [0, 0, 0, 0, 1, 0, 2], p64: [1, 0, 0, 1, 0, 0, 3],
+    p70: [3], p72: [0,0,2], p73: [0,1,0], p74: [0,0,1], p75: [0,0,1],
+    p79: [...Array(18).fill(0),10], p80: [1,0,0,1,0,0,1],
     p1: [1], p2: [0, 0, 1], p3: [0, 0, 2], p7: [0, 1, 3],
     p11: [1], p12: [1], p13: [2], p14: [3], p15: [2], p16: [4],
     p19: [2], p20: [1], p22: [1], p23: [2], p24: [0, 0, 3],
@@ -79,7 +81,8 @@ test('逐条回放所有变化，检查落子、提子和轮次', () => {
         assert.equal(game.turn, i % 2 === 0 ? BLACK : WHITE, step);
         const result = game.play(r, c);
         assert.ok(result.ok, step + ' ' + result.reason);
-        assert.equal(result.captured.length, expected?.[i] ?? 0, step);
+        const take = p.id === 'p77' && i === 2 ? (r === 7 ? 2 : 1) : expected?.[i] ?? 0;
+        assert.equal(result.captured.length, take, step);
       });
       if (p.id === 'p62') {
         assert.equal(expected.reduce((a, n) => a + n, 0), 1);
@@ -93,7 +96,7 @@ test('做活题的眼位不可直接填入，接不归和打劫的禁着点正�
   const eyes = {
     p4: 'D9 F9', p6: 'B9 A8', p10: 'D8', p22: 'C9 E9',
     p25: 'D5 F5 E4', p29: 'D4 G4', p34: 'C5 D6', p8: 'E9',
-    p47: 'D1 G1', p57: 'D5', p63: 'D4'
+    p47: 'D1 G1', p57: 'D5', p63: 'D4', p74: 'D2', p75: 'C6 E6', p76: 'D4 E5'
   };
   for (const [id, locations] of Object.entries(eyes)) {
     const game = replay(id);
@@ -181,7 +184,8 @@ test('破眼题的第一手能应对围空内的所有白棋防守', () => {
 
 test('新增题型的反打、征子和救棋符合提示中的气数', () => {
   for (const [id, stone, counts] of [
-    ['p18', 'D4', [1, 2]],
+    ['p18', 'D4', [1, 2]], ['p65','E5',[3,5]], ['p68','B8',[1,3]], ['p71','C5',[1,2]],
+    ['p73','C6',[1,3,3,5]], ['p78','D6',[1,2,1,3]], ['p80','A9',[2,2,1,2]],
     ['p46', 'D5', [1, 2]], ['p46', 'E6', [2, 1]],
     ['p52', 'E5', [2, 2, 1, 0]], ['p58', 'C4', [1, 2, 1, 5]],
     ['p60', 'D5', [2, 1, 1, 0]], ['p62', 'C3', [1, 2, 1, 2, 1, 2, 1, 2, 1, 3]],
@@ -220,4 +224,26 @@ test('新增练习不能只将已有棋形旋转或翻面', () => {
     if (Number(p.id.slice(1)) > 40) assert.ok(!positions.has(key), p.id + ' 重复了 ' + positions.get(key));
     positions.set(key, p.id);
   }
+});
+
+test('变式局面去重，目标、局部眼位和每条路线随棋盘一起变换', () => {
+  const key = item => [item.black,item.white].map(g => g.map(([r,c]) => r*9 + c).sort().join(',')).join('/');
+  const seen = new Set(puzzles.map(key));
+  window.ZEN_VARIANTS.forEach((variants,index) => {
+    const p = puzzles[index];
+    for (const v of variants) {
+      assert.equal(v.id,p.id);
+      assert.ok(!seen.has(key(v)),v.id);
+      seen.add(key(v));
+      const start = setup(v);
+      for (const [r,c] of v.space || []) assert.equal(start.board[r][c],0);
+      for (const [r,c] of v.rule?.targets || []) assert.ok(start.board[r][c],v.id);
+      for (const line of v.solutions) {
+        const game = start.clone();
+        for (const move of line) assert.ok(game.play(...move).ok,v.id);
+      }
+    }
+  });
+  assert.ok(seen.size >= 300);
+  assert.equal(seen.size,window.ZEN_POSITION_COUNT);
 });

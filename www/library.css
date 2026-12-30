@@ -1,0 +1,50 @@
+/* Local archives and the independent analysis board. */
+#modalLibrary .modal-box { max-width: 504px }
+#modalSandbox .modal-box { max-width: 564px }
+:is(#modalLibrary,#modalSandbox) .modal-head { margin-bottom: 8px }
+.lib-actions { display: flex; align-items: center; gap: 8px }
+.lib-actions > * { flex: 1; min-width: 0 }
+.lib-actions :is(button,select) { min-height: 40px; font-size: 14px }
+.lib-note { margin: 6px 0 12px; font-size: 13px; line-height: 1.65; color: var(--muted) }
+#sgfImport { background: var(--tint); padding: 12px; margin-top: 10px; border-radius: 12px }
+#sgfImport .lib-note { margin-top: 0 }
+#sgfInput { display: block; margin-bottom: 8px; height: 96px; font-size: 16px; background: var(--paper) }
+#libStatus:not(:empty),#sbStatus { padding: 10px 12px; margin-top: 10px; font-size: 14px; color: var(--accent); background: var(--soft); border-radius: 10px; overflow-wrap: anywhere }
+#libStatus.lib-error:not(:empty) { background: var(--warm); color: var(--alert) }
+#libRecords { margin-top: 16px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere }
+.lib-record { padding: 14px 0 10px; color: var(--ink); border-top: 1px solid var(--line) }
+.lib-record:last-child { padding-bottom: 0 }
+.lib-record strong { font-size: 16px }
+.lib-record .lib-note { margin: 3px 0 8px }
+.lib-record input { width: 100%; min-height: 40px; border: 1px solid var(--line); background: var(--surface); font-size: 16px; border-radius: 8px; padding-inline: 10px }
+.lib-record button { background: var(--tint) }
+.lib-record .lib-restore,#showImport[aria-expanded=true],#sbChoices [aria-pressed=true] { color: var(--accent); background: var(--soft); font-weight: 650 }
+.lib-error { color: var(--alert) }
+#modalSandbox .lib-note { margin: 8px 0 0 }
+#modalSandbox .seg-btn { padding: 7px 2px; min-height: 38px; font-size: 14px }
+#sbSetup { margin-bottom: 8px }
+#sbSetup > *,#sbChoices button { border-radius: 10px; background: var(--tint); font-size: 14px }
+#sbSetup select { padding-left: 8px; font-size: 16px }
+#sbSetup #sbLoad { flex: 1.42 }
+#sbSetup #sbUndo { color: var(--accent); background: var(--soft) }
+#sbCanvas { display: block; cursor: crosshair; width: min(100%,max(260px,calc(88vh - 390px))); width: min(100%,max(260px,calc(88dvh - 390px))); aspect-ratio: 1; height: auto; margin: 12px auto; border-radius: 9px; box-shadow: var(--shadow); touch-action: manipulation }
+#sbControls .seg-group { flex: 1.4 }
+#sbControls #sbAnalyze { min-height: 46px }
+#sbChoices:not(:empty) { margin-top: 8px }
+#sbChoices button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); background: var(--soft) }
+@media (max-width: 600px) {
+  :is(#modalLibrary,#modalSandbox) { padding: 10px }
+  :is(#modalLibrary,#modalSandbox) .modal-box { padding: 14px; max-height: 94vh; max-height: 94dvh }
+  #sbCanvas { width: 100%; margin: 10px auto }
+  .lib-actions { gap: 6px }
+}
+@media (max-width: 355px) {
+  #sbSetup > * { font-size: 13px }
+  #sbSetup select { padding-left: 4px; font-size: 14px }
+}
+@media (max-height: 520px) and (min-width: 601px) {
+  #modalSandbox { padding: 8px }
+  #modalSandbox .modal-box { max-height: 96vh; max-height: 96dvh; max-width: 770px; padding: 12px; display: grid; grid-template-columns: min(47%,78vh) minmax(0,1fr); gap: 6px 14px; align-items: start }
+  #sbCanvas { width: 100%; margin: 0; grid-column: 1; grid-row: 1 / 10 }
+  #modalSandbox .modal-box > :not(#sbCanvas) { grid-column: 2; margin: 0 }
+}

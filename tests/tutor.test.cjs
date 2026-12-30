@@ -91,14 +91,14 @@ test('黑棋从空盘同时对照推荐、备选和易错走法，目差来自�
 });
 
 test('执白比较发现原路线落后，推荐领先的新路线，回到转折换一手可独立重算', () => {
-  const game = midgame(1);
+  const game = midgame(17);
   const {rows,recommended,winning,update} = forecasts(game);
   assert.ok(rows[0].edge < 0 && rows[recommended].edge > 0 && winning);
   assert.deepEqual(update.moves,rows[recommended].moves.slice(0,6));
   assert.deepEqual(update.options[0].move,rows[recommended].move);
   const {step,fix} = rows[0].summary.turning;
-  assert.equal(step,23);
-  assert.equal(coordStr(fix.r,fix.c,9),'F2');
+  assert.equal(step,3);
+  assert.equal(coordStr(fix.r,fix.c,9),'E2');
   const prefix = rows[0].moves.slice(0,step-1).concat(fix);
   const iterator = simulate(game,prefix);
   const check = game.clone();
@@ -112,7 +112,7 @@ test('执白比较发现原路线落后，推荐领先的新路线，回到转�
 });
 
 test('根据实战形势选择反击、扩大和守住优势，翻盘不能覆盖自选起手', () => {
-  const game = midgame(12);
+  const game = midgame(14);
   const {reading,rows,recommended} = forecasts(game);
   assert.equal(reading.advice.key,'fight');
   assert.ok(reading.advice.edge<0 && rows[recommended].edge>0);
@@ -134,8 +134,7 @@ test('收官无胜线时保留真实负分，优先选损失较小的合理走�
 });
 
 test('原候选都落后时扩大搜索范围，让执白玩家看到额外的反击路线', () => {
-  const game = new GoEngine(13);
-  game.play(3,9);
+  const game = midgame(5);
   const {rows,recommended,winning,update,extra} = forecasts(game);
   assert.ok(rows.slice(0,-1).every(row=>row.edge < 0));
   assert.ok(winning && extra.edge>0);

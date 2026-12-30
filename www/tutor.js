@@ -72,7 +72,7 @@ function createGoTutor(core,review) {
         (cutting ? '对方想把它们接上，能先占住那个点吗？' : '找一个能把它们连起来的点，别让对方先切断。');
     }
     if (stage === '收官') {
-      const {map} = game.estimateTerritory(true);
+      const {map} = game.estimateTerritory(false,false);
       let shared = 0;
       for (const row of map) for (const v of row) if (!v) shared++;
       return shared ? '还有 ' + shared + ' 个空点归属未定。沿黑白交界处找缺口，先补容易被冲破的地方。' :
@@ -111,7 +111,7 @@ function createGoTutor(core,review) {
     const has = name => m.tags.includes(name);
     if (m.snapback) return ['准备倒扑','先送吃，引对方提子后再吃回 ' + m.snapback.gain + ' 子'];
     if (has('ko')) return ['先提劫','提掉一子，对方不能马上在原处吃回来'];
-    if (has('self_atari')) return ['小心只剩一口气','只剩 ' + liberty(m.lastLiberty,n) + ' 一口气，对方下一手就能提子'];
+    if (has('self_atari')) return ['小心只剩一口气','这 ' + m.selfSize + ' 子只剩 ' + liberty(m.lastLiberty,n) + ' 一口气，对方下一手就能提掉'];
     if (m.capturesCount) {
       const count = m.capturesCount;
       if (m.rescued) return ['提子解围','提掉 ' + count + ' 子，顺便给旁边的 ' + m.rescued + ' 子添气'];
@@ -126,6 +126,8 @@ function createGoTutor(core,review) {
     if (has('fill_eye')) return ['小心填眼','填掉自己的眼位，可能让这块棋更难活'];
     if (has('cut')) return ['抢断点','隔开对方的棋，看看哪边更难逃'];
     if (has('connect')) return ['连成一块','接起分开的棋，一起用这 ' + m.selfLibs + ' 口气'];
+    if (has('reinforce')) return ['给弱棋补气','让原本只有两口气的 ' + m.reinforced + ' 子接出来，共有 ' + m.selfLibs + ' 口气'];
+    if (has('boundary')) return ['沿边收官','挡住对方进入' + zone + '的通道，也给自己的棋留了 ' + m.selfLibs + ' 口气'];
     if (has('press')) return ['贴住对方','压缩对方的出路，留意自己还剩 ' + m.selfLibs + ' 口气'];
     if (has('invasion')) return ['钻进角里','从角上争地，注意别被封住出口'];
     if (has('corner') || (has('star') && m.corner)) {
@@ -151,8 +153,7 @@ function createGoTutor(core,review) {
   // A local reading score orders candidates. Only the area estimate is in
   // points, and it is always converted to the learner's side before use.
   const margin = (score,player) => player === BLACK ? score.diff : -score.diff;
-  function strategy(game,player = game.turn) {
-    const stage = phase(game.size,stonesPlayed(game));
+  function strategy(game,player = game.turn,stage = phase(game.size,stonesPlayed(game))) {
     if (stage === '布局') return {key:'build',label:'建立优势',edge:null,
       tip:'先在角上站稳，再沿边展开。别急着围中间。'};
     const edge = margin(game.estimateTerritory(),player);
@@ -179,19 +180,72 @@ function createGoTutor(core,review) {
     return m.net;
   }
 
-  function choose(game,level) {
-    const [move] = analyzePosition(game,level,1);
-    return (!move || (game.passes && move.score < 0)) ? {pass:true} : move;
+  // When the starting position is symmetric, read equivalent first moves
+  // in the same orientation. Otherwise the row-major tie breaker alone can
+  // make a reflected opening look like a losing move. Keep this frame fixed
+  // even when the continuation breaks the original symmetry.
+  function lineReader(start,first) {
+    const n = start.size, end = n-1;
+    function transform(r,c,kind,undo=false) {
+      if (kind&4 && !undo) [r,c] = [c,r];
+      if (kind&1) c = end-c;
+      if (kind&2) r = end-r;
+      if (kind&4 && undo) [r,c] = [c,r];
+      return {r,c};
+    }
+    function preserves(kind) {
+      if (start.ko && !same(start.ko,transform(start.ko.r,start.ko.c,kind))) return false;
+      for (let r=0;r<n;r++) for (let c=0;c<n;c++) {
+        if (!start.board[r][c]) continue;
+        const p = transform(r,c,kind);
+        if (start.board[p.r][p.c] !== start.board[r][c]) return false;
+      }
+      return true;
+    }
+    let kind = 0;
+    if (first && !first.pass) {
+      let rank = first.r*n + first.c;
+      for (let i=1;i<8;i++) {
+        const p = transform(first.r,first.c,i);
+        if (p.r*n+p.c < rank && preserves(i)) {
+          rank = p.r*n+p.c;
+          kind = i;
+        }
+      }
+    }
+    return (game,level,count=1) => {
+      let frame = game;
+      if (kind) {
+        frame = game.clone();
+        for (let r=0;r<n;r++) for (let c=0;c<n;c++) {
+          const p = transform(r,c,kind);
+          frame.board[p.r][p.c] = game.board[r][c];
+        }
+        if (game.ko) frame.ko = transform(game.ko.r,game.ko.c,kind);
+        const last = frame.lastMove;
+        if (last && !last.pass) Object.assign(last,transform(last.r,last.c,kind));
+      }
+      const choices = analyzePosition(frame,level,count);
+      if (!choices.length || (frame.passes && choices[0].score < 0)) {
+        return [[{pass:true,color:game.turn}]];
+      }
+      return choices.map(m => !kind ? m.pv : m.pv.map(p =>
+        ({...transform(p.r,p.c,kind,true),color:p.color})));
+    };
   }
 
-  function lesson(goal,m) {
+  function lesson(goal,m,n) {
     if (m.pass) return '停手前，先看自己的大块棋是否安全，边界是否封住。';
+    if (m.snapback) return '先算到对方提子之后。这里虽然送吃，却有机会反提更多棋子。';
+    if (m.tags.includes('self_atari')) return '下完仍只剩一口气。对方走 ' + liberty(m.lastLiberty,n) +
+      ' 就能提走 ' + m.selfSize + ' 子。算不出后续收益时，先考虑别处。';
     if (m.saved || m.rescued) return '这块棋只剩一口气。先把它救出来，才有余力去争别处。';
     if (m.eye) return '先解决这块棋的死活。整块棋的价值通常比边上几目大得多。';
     if (m.atari?.length && goal.key === 'fight') return '打吃让对手忙着救棋。趁它逃跑，看看能不能顺势封住外面。';
     if (m.tags.includes('cut') && goal.key === 'fight') return '把对方分成两块，追赶较弱的一块，借机围住旁边的地。';
     if (m.tags.includes('connect') && goal.key === 'hold') return '先连好自己的棋，让对方找不到可以切断的地方。';
-    if (m.tags.includes('self_atari')) return '先算清楚对方提子后能不能吃回来，再决定是否送吃。';
+    if (m.reinforced) return '先给这 ' + m.reinforced + ' 子补气。多出一条退路，就不用被对方追着跑。';
+    if (m.tags.includes('boundary')) return '沿着双方的交界处看。先占这个点，和让对方先占，哪边围到的地更多？';
     if (m.capturesCount) return '先算提子后自己剩几口气。能安全吃下，再回头看全盘。';
     return goal.tip;
   }
@@ -236,7 +290,7 @@ function createGoTutor(core,review) {
         m.warning || (role === 'risk' ? idea(m,game.size,stage)[1] + '。' :
           stage === '布局' && m.corner && (m.tags.includes('star') || m.tags.includes('corner')) ?
             (m.line === 3 ? '从边上数第三路，围角容易，向中间发展的空间稍小。' :
-              '从边上数第四路，向中间发展更快，也要留意角上的空隙。') : lesson(goal,m));
+              '从边上数第四路，向中间发展更快，也要留意角上的空隙。') : lesson(goal,m,game.size));
       result.push({move,role,note});
     }
     add(selected,same(selected,best) ? 'main' : 'custom');
@@ -281,7 +335,7 @@ function createGoTutor(core,review) {
     }
     if (move.pass) {
       game.pass();
-      return {color,pass:true,stage:game.over ? '收官' : phase(game.size,played),
+      return {color,pass:true,stage:'收官',
         note:game.over ? '双方连续停手，按盘面数子。' : '把这一手让给对方，留意还有没有值得争的地方。'};
     }
     const {r,c} = move;
@@ -302,12 +356,54 @@ function createGoTutor(core,review) {
     return first + '，' + side(follow.color) + '可考虑 ' + point(follow,n) + '，' + follow.note;
   }
 
-  function plan(game,preferred=null) {
+  // Compare the opponent's strong replies after the SAME first move. The
+  // short positions are evaluated separately from the single long rollout.
+  // Only the first branch supplies the principal line in the six-step lesson.
+  function readReplies(game,option,played,stage) {
+    const after = game.clone(), player = after.turn, n = game.size;
+    const first = advance(after,option.move,played);
+    const read = lineReader(game,first);
+    const replies = [];
+    const lines = after.over ? [] : read(after,5,3);
+    let risk = 0;
+    const edges = [];
+    for (const line of lines) {
+      const copy = after.clone();
+      const move = advance(copy,line[0],played + (first.pass ? 0 : 1));
+      let next = null;
+      if (!copy.over) {
+        const response = line[1] || read(copy,5)[0][0];
+        next = advance(copy,response,played + (first.pass ? 0 : 1) + (move.pass ? 0 : 1));
+      }
+      const lost = copy.captures[3-player] - game.captures[3-player];
+      const gained = copy.captures[player] - game.captures[player];
+      if (lost > gained) risk = Math.max(risk,lost-gained >= 2 ? 2 : 1);
+      if (!first.pass && copy.board[first.r][first.c] === player &&
+          copy.getGroup(first.r,first.c).liberties.size === 1 && !copy.ko && gained <= lost) risk = Math.max(1,risk);
+      const edge = stage === '布局' || copy.over ? null : margin(copy.estimateTerritory(false),player);
+      if (edge !== null) edges.push(edge);
+      const note = !next ? '双方停手，按盘面数子。' : next.pass ? '可以考虑停一手，先看边界是否封住。' :
+        '你可走 ' + point(next,n) + '，' + next.note;
+      replies.push({move,next,note,edge});
+    }
+    const spread = edges.length > 1 ? +(Math.max(...edges)-Math.min(...edges)).toFixed(1) : 0;
+    if (spread > n*.6) risk = Math.max(risk,1);
+    const assessment = risk === 2 ? {label:'有丢子风险',detail:'有应法会让你在这几手中净损两子以上，先看能不能救回。'} :
+      risk ? {label:'留意反击',detail:spread > n*.6 ? '对方应法不同，短线估分相差约 ' + spread + ' 目。' :
+        '有应法会让你丢子或只剩一口气，注意接应。'} :
+      replies.length < 2 ? {label:'应法有限',detail:'暂时没有找到第二种合适的应法。'} :
+        {label:'短线较稳',detail:'试算了 ' + replies.length + ' 种应法，暂未发现明显的丢子风险。'};
+    option.replies = replies;
+    option.assessment = {...assessment,risk};
+    return {read,continuation:lines[0] || []};
+  }
+
+  function plan(game,preferred=null,allOptions=true) {
     const n = game.size;
     if (game.over) return {stage:'收官',title:'对局结束',summary:'双方都已停手。',why:'可以在复盘里标记死子。',next:'回看刚才的攻防，试一条别的路线。',moves:[],options:[]};
     const board = game.clone();
     let played = stonesPlayed(board);
-    const goal = strategy(game);
+    let goal = strategy(game);
     const candidates = analyzePosition(board,5,8).sort((a,b)=>priority(b,goal)-priority(a,goal));
     const best = !candidates.length || (game.passes && candidates[0].score < 0) ? {pass:true} : candidates[0];
     let move = best;
@@ -317,22 +413,25 @@ function createGoTutor(core,review) {
       if (!move) throw new RangeError(board.isLegal(preferred.r,preferred.c).reason);
     }
     const stage = best.pass || (move.pass && game.passes) ? '收官' : phase(n,played);
+    if (stage === '收官' && phase(n,played)!==stage) goal = strategy(game,game.turn,stage);
     const summary = overview(board,stage,best);
+    const {options,reserve} = roots(game,move,candidates,best,goal,stage);
+    const {read,continuation} = readReplies(game,options[0],played,stage);
+    if (allOptions) {
+      for (const row of options.slice(1)) readReplies(game,row,played,stage);
+    }
     const moves = [];
-    // If the learner chose a different start, search again on that board.
-    // Keep a tactical chase intact instead of replacing the reply mid-line.
-    let head = move;
+    let head = [move,...continuation];
     while (!board.over && moves.length < 6) {
-      for (const item of head.pv || [head]) {
+      for (const item of head) {
         const step = advance(board,item,played);
         moves.push(step);
         if (!step.pass) played++;
         if (board.over || moves.length >= 6) break;
       }
-      if (!board.over && moves.length < 6) head = choose(board,5);
+      if (!board.over && moves.length < 6) head = read(board,5)[0];
     }
     const next = followUp(moves,n);
-    const {options,reserve} = roots(game,move,candidates,best,goal,stage);
     const advice = {...goal,tip:options[0].note};
     if (move.pass) {
       return {stage,title:'考虑停一手',summary,options,reserve,advice,
@@ -359,6 +458,7 @@ function createGoTutor(core,review) {
     const board = game.clone(), limit = 2*board.size*board.size;
     if (prefix.length > limit) throw new RangeError('推演手数超出上限。');
     const seen = new Set([key(board)]);
+    const read = lineReader(game,prefix[0]);
     const pending = [];
     let total = 0, played = stonesPlayed(board), cycle = false;
     function push(move) {
@@ -377,8 +477,7 @@ function createGoTutor(core,review) {
         // Re-read for both sides after at most three plies. Keep the queue
         // across yields, so timing and device speed cannot change the line.
         if (!pending.length) {
-          const m = choose(board,4);
-          pending.push(...(m.pv || [m]).slice(0,3));
+          pending.push(...read(board,4)[0].slice(0,3));
         }
         moves.push(push(pending.shift()));
       } while (!board.over && !cycle && total < limit && moves.length < 4 && Date.now()-start < 8);
@@ -400,7 +499,7 @@ function createGoTutor(core,review) {
     const results = [];
     for (let index=0; index<rows.length; index++) {
       const row = rows[index];
-      const reading = index ? plan(game,row.move) : initial;
+      const reading = index ? plan(game,row.move,false) : initial;
       const prefix = reading.moves;
       const line = prefix.slice();
       yield {index,moves:prefix,total:prefix.length};
@@ -421,15 +520,18 @@ function createGoTutor(core,review) {
       (rows[index].role === 'main' || rows[index].role === 'other' || rows[index].competitive));
     // Preserve a sound local recommendation when it also wins. A single
     // optimistic finish isn't enough to justify chasing a larger margin.
+    const risk = row => rows[row.index].assessment?.risk || 0;
     const primary = results[main];
-    let chosen = primary?.edge > 0 ? primary : viable.sort((a,b)=>b.edge-a.edge)[0];
+    const winners = viable.filter(row=>row.edge>0).sort((a,b)=>risk(a)-risk(b));
+    let chosen = primary?.edge > 0 && risk(primary) <= risk(winners[0]) ? primary :
+      winners[0] || viable.sort((a,b)=>b.edge-a.edge)[0];
     let extra;
     // Only widen a losing search. Accumulate the probe privately so it
     // cannot overwrite a line being read, scrubbed or played by the user.
     if (chosen && chosen.edge < 0) {
       for (const option of initial.reserve || []) {
         if (rows.some(row=>same(row.move,option.move))) continue;
-        const reading = plan(game,option.move);
+        const reading = plan(game,option.move,false);
         const moves = reading.moves.slice();
         const run = simulate(game,reading.moves);
         let next;
@@ -442,13 +544,14 @@ function createGoTutor(core,review) {
         const edge = margin(summary.score,game.turn);
         if (edge <= chosen.edge) continue;
         chosen = {index:rows.length,edge,reading};
-        extra = {...option,moves,summary,edge};
+        const {replies,assessment} = reading.options[0];
+        extra = {...option,replies,assessment,moves,summary,edge};
         if (edge > 0) break;
       }
     }
     if (extra) {
       if (review) extra.summary.turning = review.review(game,extra.moves,game.turn);
-      rows.push({move:extra.move,role:extra.role,note:extra.note});
+      rows.push({move:extra.move,role:extra.role,note:extra.note,replies:extra.replies,assessment:extra.assessment});
     }
     const recommended = chosen?.index ?? main;
     const result = {recommended,winning:!!chosen && chosen.edge>0,extra};
